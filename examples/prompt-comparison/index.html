@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EvalRift · 提示词对照实验</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header><strong><svg width="30" height="27" viewBox="0 0 30 27" aria-hidden="true"><path fill="#6ae6d0" d="M0 14 11 1h12L12 14zM7 26l8-10h9l-8 10z"/><path fill="#899ffc" d="M16 14 27 1h3L20 14zM1 26l8-10h3L5 26z"/></svg>EvalRift</strong><span>离线示例　/　合成数据 · 预置判分</span></header>
+<main>
+  <div class="hero">
+    <small>EXPERIMENT　/　01　　·　　知识库问答</small>
+    <h1>简化提示词后，哪些回答退步了？</h1>
+    <div id="summary"></div>
+  </div>
+  <details>
+    <summary>实验设计与判分依据</summary>
+    <p>固定问题、知识片段和评分标准。A 要求严格根据资料作答，B 要求简明回答。只有每项事实都能由原文支持，才算通过。</p>
+    <p>以下答案、评分和解释均为预先编写的演示数据。页面只按样本 ID 汇总和呈现，不调用外部服务。</p>
+  </details>
+  <section>
+    <nav aria-label="选择样本">
+      <h2>样本对照</h2>
+      <div id="list"></div>
+    </nav>
+    <article aria-live="polite">
+      <small id="label"></small>
+      <h2 id="question"></h2>
+      <blockquote id="source"></blockquote>
+      <div id="answers"></div>
+      <p id="reason"></p>
+    </article>
+  </section>
+  <footer>
+    <div><small>下一步　/　版本 C</small>
+    <p>在 B 中补充约束「只使用原文明示的事实，资料缺失时明确说明」。</p>
+    <strong id="result" aria-live="polite"></strong></div>
+    <button id="replay"></button>
+  </footer>
+</main>
+<script src="samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

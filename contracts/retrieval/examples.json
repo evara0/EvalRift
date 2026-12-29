@@ -1,0 +1,277 @@
+{
+  "policy": {
+    "version": "doc-first@1",
+    "target": "document",
+    "deduplicate": "first-before-cut",
+    "k": 3,
+    "threshold": 1
+  },
+  "cases": [
+    {
+      "raw": {
+        "case_id": "012",
+        "question": "退款多久能到账？",
+        "retrieved_doc_ids": [
+          "D1",
+          "D3",
+          "D2"
+        ],
+        "qrels": {
+          "D1": 1,
+          "D2": 2,
+          "D3": 0
+        }
+      },
+      "template": {
+        "queryId": [
+          "case_id"
+        ],
+        "text": [
+          "question"
+        ],
+        "documents": [
+          "retrieved_doc_ids"
+        ],
+        "grades": [
+          "qrels"
+        ],
+        "order": "array"
+      },
+      "normalized": {
+        "schemaVersion": "1.0",
+        "query": {
+          "dataset": "questions@1",
+          "id": "012",
+          "text": "退款多久能到账？"
+        },
+        "run": {
+          "system": "flat",
+          "id": "r1",
+          "corpus": "kb@7",
+          "unit": "document",
+          "depth": "finished"
+        },
+        "judgments": {
+          "version": "gold@1",
+          "scope": "complete",
+          "target": "document",
+          "qrels": {
+            "D1": 1,
+            "D2": 2,
+            "D3": 0
+          }
+        },
+        "source": {
+          "template": "evalai-qrels@1",
+          "identityMap": "canonical@1",
+          "results": "flat@1#1",
+          "annotations": "flat@1#1"
+        },
+        "hits": [
+          {
+            "rank": 1,
+            "document": "D1",
+            "externalDocument": "D1"
+          },
+          {
+            "rank": 2,
+            "document": "D3",
+            "externalDocument": "D3"
+          },
+          {
+            "rank": 3,
+            "document": "D2",
+            "externalDocument": "D2"
+          }
+        ]
+      }
+    },
+    {
+      "raw": {
+        "request": {
+          "case": "012"
+        },
+        "data": {
+          "records": [
+            {
+              "segment": {
+                "id": "s1",
+                "document_id": "x"
+              },
+              "distance": 0.1
+            },
+            {
+              "segment": {
+                "id": "s2",
+                "document_id": "x"
+              },
+              "distance": 0.2
+            },
+            {
+              "segment": {
+                "id": "s3",
+                "document_id": "y"
+              },
+              "distance": 0.3
+            },
+            {
+              "segment": {
+                "id": "s4",
+                "document_id": "z"
+              },
+              "distance": 0.4
+            }
+          ]
+        }
+      },
+      "annotation": {
+        "query_id": "012",
+        "question": "退款多久能到账？",
+        "qrels": {
+          "D1": 1,
+          "D2": 2,
+          "D3": 0
+        }
+      },
+      "identity": {
+        "system": "nested",
+        "corpus": "kb@7",
+        "splitter": "split@2",
+        "version": "ids@1",
+        "documents": {
+          "x": "D1",
+          "y": "D3",
+          "z": "D2"
+        },
+        "chunks": {
+          "s1": "C1",
+          "s2": "C2",
+          "s3": "C3",
+          "s4": "C4"
+        }
+      },
+      "template": {
+        "queryId": [
+          "request",
+          "case"
+        ],
+        "items": [
+          "data",
+          "records"
+        ],
+        "document": [
+          "segment",
+          "document_id"
+        ],
+        "chunk": [
+          "segment",
+          "id"
+        ],
+        "score": [
+          "distance"
+        ],
+        "kind": "distance",
+        "direction": "lower",
+        "order": "array",
+        "annotationId": [
+          "query_id"
+        ],
+        "grades": [
+          "qrels"
+        ],
+        "text": [
+          "question"
+        ]
+      },
+      "normalized": {
+        "schemaVersion": "1.0",
+        "query": {
+          "dataset": "questions@1",
+          "id": "012",
+          "text": "退款多久能到账？"
+        },
+        "run": {
+          "system": "nested",
+          "id": "r1",
+          "corpus": "kb@7",
+          "unit": "chunk",
+          "depth": "finished",
+          "splitter": "split@2"
+        },
+        "judgments": {
+          "version": "gold@1",
+          "scope": "complete",
+          "target": "document",
+          "qrels": {
+            "D1": 1,
+            "D2": 2,
+            "D3": 0
+          }
+        },
+        "source": {
+          "template": "nested@1",
+          "identityMap": "ids@1",
+          "results": "nested@1#1",
+          "annotations": "gold@1#1"
+        },
+        "hits": [
+          {
+            "rank": 1,
+            "externalDocument": "x",
+            "document": "D1",
+            "externalChunk": "s1",
+            "chunk": "C1",
+            "score": {
+              "value": 0.1,
+              "kind": "distance",
+              "direction": "lower"
+            }
+          },
+          {
+            "rank": 2,
+            "externalDocument": "x",
+            "document": "D1",
+            "externalChunk": "s2",
+            "chunk": "C2",
+            "score": {
+              "value": 0.2,
+              "kind": "distance",
+              "direction": "lower"
+            }
+          },
+          {
+            "rank": 3,
+            "externalDocument": "y",
+            "document": "D3",
+            "externalChunk": "s3",
+            "chunk": "C3",
+            "score": {
+              "value": 0.3,
+              "kind": "distance",
+              "direction": "lower"
+            }
+          },
+          {
+            "rank": 4,
+            "externalDocument": "z",
+            "document": "D2",
+            "externalChunk": "s4",
+            "chunk": "C4",
+            "score": {
+              "value": 0.4,
+              "kind": "distance",
+              "direction": "lower"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "hit": 1,
+    "precision": 0.6666666666666666,
+    "recall": 1,
+    "rr": 1,
+    "ndcg": 0.6885288809404666
+  }
+}

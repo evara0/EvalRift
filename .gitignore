@@ -1,0 +1,26 @@
+# Private workspace state
+/handoff/
+/.local/
+/data/
+/artifacts/
+/uploads/
+# Reports exported from the evaluation page
+retrieval-top*.json
+/backups/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.db
+*.sqlite*
+*.log
+# Local build output
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+coverage/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,38 @@
+* {box-sizing:border-box}
+body {background:#0a101a;color:#e6f0ff;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;margin:0}
+header,main {max-width:1140px;margin:auto;padding:0 4%}
+header,footer,header strong {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header {padding-block:21px;border-bottom:1px solid #233146;color:#a8b9cd;font-size:13px}
+header strong {font-size:22px;color:#f1f6ff;letter-spacing:-.7px;gap:7px}
+.hero {padding:38px 0 25px;background:radial-gradient(ellipse at 85% 35%,#113344 0%,transparent 55%),radial-gradient(#223246 1px,transparent 1px);background-size:auto,16px 16px}
+small,.pass,footer strong {color:#76efd8}
+small {font:13px/1.55 Consolas,monospace;letter-spacing:.08em}
+h1 {font-size:clamp(24px,3vw,38px);line-height:1.4;letter-spacing:-.03em;margin:12px 0}
+h2 {font-size:20px;margin:12px 0 18px}
+#summary {font-variant-numeric:tabular-nums}
+details {padding:14px 0;color:#b7cadf}
+summary,button {cursor:pointer}
+section {display:grid;grid-template-columns:34% 1fr;background:#101a29;border:1px solid #27384e;border-radius:15px}
+nav,article {padding:24px;min-width:0}
+nav {border-right:1px solid #27384e}
+nav h2 {font-size:16px;margin-top:0}
+#list {display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+button {background:#152437;color:#d2dff2;border:1px solid #324257;border-radius:8px;font:14px/1.5 system-ui,sans-serif;padding:11px 6px}
+button:hover,button[aria-pressed=true] {border-color:#75eed7;background:#193a43}
+button[aria-pressed=true] {box-shadow:inset 3px 0 #75eed7}
+button:focus-visible,summary:focus-visible {outline:2px solid #adc3ff;outline-offset:3px}
+.fail {color:#ff9e83}
+blockquote {border-left:3px solid #8ca4ff;background:#19263c;color:#d9e3ff;margin:0 0 24px;padding:12px 16px}
+#answers b {display:inline-block;min-width:87px}
+#reason {padding-top:16px;border-top:1px solid #27384e;color:#b9cce3}
+footer {padding:24px 0 36px}
+footer div {flex:1 1 440px}
+footer p {margin:6px 0}
+#replay {background:#7af0db;color:#062325;font-weight:650;padding:12px 18px}
+#replay:hover {background:#a0f9ec}
+@media(max-width:850px) {
+  section {grid-template-columns:1fr}
+  nav {border:0;border-bottom:1px solid #27384e}
+  nav,article {padding:16px}
+  .hero {padding-block:21px}
+}

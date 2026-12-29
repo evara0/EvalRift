@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:"
+    />
+    <title>检索质量评估 · EvalRift</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="../navigation.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="brand">
+          <svg viewBox="0 0 34 32" width="31" aria-hidden="true">
+            <path fill="currentColor" d="M9 2h24l-5 7H4zm-5 10h23l-5 7H0zm0 10h17l-5 7H0z" /></svg
+          >EvalRift
+        </div>
+        <nav data-navigation="retrieval" aria-label="项目导航"></nav>
+        <button id="export" class="push" aria-label="导出结果" title="导出结果">
+          <span data-icon="download"></span>导出<span class="long">结果</span>
+        </button>
+        <button id="load" class="primary" aria-label="导入数据" title="导入数据">
+          <span data-icon="upload"></span>导入<span class="long">数据</span>
+        </button>
+        <button
+          id="assistant"
+          aria-label="评估助手"
+          title="评估助手"
+          aria-expanded="false"
+          aria-controls="panel"
+        >
+          <span data-icon="spark"></span>评估助手
+        </button>
+      </div>
+    </header>
+    <template id="progressRing"
+      ><svg class="ring" viewBox="0 0 56 56" aria-hidden="true">
+        <circle cx="28" cy="28" r="23" />
+        <circle class="arc" pathLength="100" cx="28" cy="28" r="23" /></svg
+    ></template>
+    <main id="overview" tabindex="-1">
+      <div class="title">
+        <div class="intro">
+          <h1>检索质量评估</h1>
+          <div class="source">
+            <span data-icon="db"></span><span id="source"></span
+            ><button id="edit" class="quiet" aria-label="查看映射" title="查看字段映射">
+              <span data-icon="settings"></span>映射
+            </button>
+          </div>
+        </div>
+        <div class="segmented" id="cuts" role="group" aria-label="截断位置"></div>
+      </div>
+      <section class="overview" aria-label="指标汇总">
+        <div id="stats"></div>
+        <button class="quiet" id="help" aria-haspopup="dialog">
+          全部指标<span data-icon="right"></span>
+        </button>
+      </section>
+      <section class="results" id="questions" tabindex="-1" aria-label="问题明细">
+        <div class="list-tools">
+          <h2>问题明细</h2>
+          <small id="count"></small>
+          <label class="search push"
+            ><span data-icon="search"></span
+            ><input id="search" type="search" aria-label="搜索问题" placeholder="搜索问题或 ID"
+          /></label>
+          <label class="filter"
+            ><span data-icon="filter"></span
+            ><select id="filter" aria-label="筛选问题"></select
+            ><span data-icon="down"></span
+          ></label>
+        </div>
+        <div class="row headings">
+          <span>问题</span><span title="按排名从左到右，绿色为命中，灰色为未命中，虚线为未返回">命中数</span
+          ><span>召回率</span><span class="ndcg">nDCG</span><span></span>
+        </div>
+        <div id="list"></div>
+        <div class="line pager" id="pager" hidden>
+          <button id="prev">上一页</button><small id="page"></small><button id="next">下一页</button>
+        </div>
+      </section>
+    </main>
+    <aside id="panel" hidden aria-label="评估助手">
+      <div class="line asideHead">
+        <span class="spark" data-icon="spark"></span>
+        <h2>评估助手</h2>
+        <small id="mode">本地指令</small>
+        <button class="quiet push" id="closePanel" aria-label="收起助手">
+          <span data-icon="close"></span>
+        </button>
+      </div>
+      <div id="assistantSummary"></div>
+      <div id="messages" aria-live="polite"></div>
+      <form id="chat">
+        <div class="chips">
+          <button type="button">查看未命中</button><button type="button">评估 Top 5</button
+          ><button type="button">建议映射</button>
+        </div>
+        <div class="compose">
+          <textarea
+            id="prompt"
+            required
+            rows="2"
+            maxlength="1500"
+            aria-label="助手指令"
+            placeholder="输入指令，如“查看 #012”"
+          ></textarea>
+          <button id="send" class="primary" aria-label="发送"><span data-icon="send"></span></button>
+        </div>
+        <small id="privacy">所有数据在浏览器内处理</small>
+      </form>
+    </aside>
+    <dialog id="mapping" aria-labelledby="mappingTitle">
+      <div class="line">
+        <h2 id="mappingTitle">数据与字段映射</h2>
+        <button class="quiet push" data-close aria-label="关闭"><span data-icon="close"></span></button>
+      </div>
+      <div class="importArea">
+        <div class="line">
+          <button id="pick" class="primary"><span data-icon="upload"></span>选择检索结果</button>
+          <button id="pickGold">关联标注文件</button>
+          <button id="clearGold" hidden>移除标注</button>
+          <button class="link push" id="template">下载模板</button>
+        </div>
+        <p>JSONL、JSON 数组或 CSV，每题一行，每份不超过 5 MiB。</p>
+      </div>
+      <input hidden id="file" type="file" accept=".jsonl,.json,.ndjson,.csv,.txt" />
+      <input hidden id="goldFile" type="file" accept=".jsonl,.json,.ndjson,.csv,.txt" />
+      <div class="line"><strong id="draftName"></strong></div>
+      <details id="rawPreview">
+        <summary>预览原始字段</summary>
+        <pre id="rawExample"></pre>
+      </details>
+      <details id="basic" open>
+        <summary>字段映射</summary>
+        <div class="grid" id="fields"></div>
+        <datalist id="paths"></datalist>
+        <small>每题只用一种标注。多列用逗号分隔，嵌套字段用点路径。</small>
+      </details>
+      <label class="scope"
+        >文档标注范围<select id="scope">
+          <option value="unknown">未确认 / 部分候选池</option>
+          <option value="complete">确认覆盖全部相关文档</option>
+        </select></label
+      >
+      <small>仅位置标注无需确认范围。请提供未截断的返回列表。</small>
+      <details id="advanced">
+        <summary>片段、身份映射与分数</summary>
+        <div class="grid" id="more"></div>
+        <label
+          >检索分数类型<select id="kind">
+            <option value="other">不确定</option>
+            <option value="similarity">相似度 · 越大越好</option>
+            <option value="distance">距离 · 越小越好</option>
+          </select></label
+        >
+        <label
+          >身份表 JSON · 未指定时使用原 ID<textarea
+            id="identity"
+            rows="3"
+            placeholder='{"documents":{"x":"D1","y":"D2"}}'
+          ></textarea>
+        </label>
+      </details>
+      <details id="mapAgent">
+        <summary>助手建议映射</summary>
+        <div class="line">
+          <input id="suggestion" placeholder="例如 docs=results 或 x → D1" aria-label="映射指令" /><button
+            id="advise"
+          >
+            生成草案
+          </button>
+        </div>
+      </details>
+      <div class="line examples">
+        <button id="nested" class="link">试用片段示例</button
+        ><button id="demo" class="link">恢复默认示例</button>
+      </div>
+      <footer>
+        <div id="preview" role="status"></div>
+        <div class="line">
+          <button id="previewBtn">检查映射</button
+          ><button class="push primary" id="apply">确认映射并评估</button>
+        </div>
+      </footer>
+    </dialog>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <div class="line">
+        <h2 id="guideTitle">全部指标</h2>
+        <button class="push quiet" data-close aria-label="关闭"><span data-icon="close"></span></button>
+      </div>
+      <div class="scoreLine"><span>指标</span><span>得分</span><span>适用题数</span></div>
+      <div id="allStats"></div>
+      <details>
+        <summary>指标口径</summary>
+        <p>
+          按问题等权平均，适用数为参与平均的问题数。搜索和筛选只改变明细。只统计前 K
+          个不同文档，片段按父文档首次出现合并，等级 ≥ 1 视为相关。
+        </p>
+        <p>命中率看是否至少命中一次。精确率分母为 K。MRR 取首个相关位置的倒数，未命中记零。</p>
+        <p>
+          召回率分母为全部相关文档数。MAP 为各题 AP 的均值，AP 将每个相关位置的精确率求和，除以 K
+          和相关总数的较小值。nDCG 按指数增益归一化，返回不足 K 时跳过。
+        </p>
+        <p>
+          仅有位置标注时不计算召回率、MAP 和 nDCG。仅有部分候选文档标注时，请补充完整标注或改用逐位置标注。
+        </p>
+      </details>
+    </dialog>
+    <script src="../navigation.js"></script>
+    <script src="metrics.js"></script>
+    <script src="adapter.js"></script>
+    <script src="tool.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

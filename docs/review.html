@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EvalRift · 离线对照设计稿</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1019;--card:#111a27;--raised:#162131;--line:#283548;--ink:#e6eef9;--soft:#a0b0c5;--mint:#71e2c7;--red:#ffa58e;--blue:#a6bafa}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--raised);padding:8px 14px;border-radius:7px}
+button:hover:not(:disabled){border-color:var(--mint);color:var(--mint)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--mint);color:#08211c;font-weight:650;border-color:transparent}
+button.primary:hover:not(:disabled){background:#9bf0db;color:#08211c}
+button:disabled{opacity:.48;cursor:default}
+[hidden]{display:none!important}
+header,main{width:min(1376px,94%);margin:auto}
+.flex,header,.actions,.brand,.tabs,.row,.line{display:flex;align-items:center;gap:10px}
+header,.line{justify-content:space-between}
+header{padding:10px 0;border-bottom:1px solid var(--line)}
+.brand{font-size:21px;letter-spacing:-.6px;font-weight:690}
+small,.sub,label,summary{color:var(--soft);font-size:13px}
+small{font-family:Consolas,monospace;letter-spacing:.04em}
+.brand span{font-size:13px;font-weight:400;letter-spacing:0;border-left:1px solid var(--line);padding-left:16px;margin-left:8px;color:var(--soft)}
+.actions{flex-wrap:wrap}
+.mint{color:var(--mint)}
+.red{color:var(--red)}
+.blue{color:var(--blue)}
+.hero{padding:12px 0;gap:18px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}
+h1{font-size:21px;letter-spacing:-.03em;margin:3px 0}
+h2{font-size:21px;line-height:1.5}
+h3{font-size:16px}
+.metric{font-size:22px;line-height:1.1;font-weight:600}
+.tabs{gap:4px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border-color:transparent;color:var(--soft);padding:7px 13px}
+.tabs button[aria-pressed=true]{background:var(--raised);border-color:#3d5069;color:var(--ink)}
+.tabs b{margin-left:10px}
+.tabs .sub{margin-left:auto}
+.grid{display:grid;grid-template-columns:minmax(300px,31%) 1fr;gap:16px;margin:10px 0 26px}
+aside,article,dialog{background:var(--card);border:1px solid var(--line);border-radius:12px;min-width:0}
+aside{display:flex;flex-direction:column;overflow:hidden}
+#select{border-bottom:1px solid var(--line)}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--mint);flex-shrink:0;cursor:pointer;margin:0}
+label,summary{cursor:pointer}
+.row{gap:0;padding-left:12px;border-left:3px solid transparent;border-bottom:1px solid var(--line)}
+.row.active{background:#182d36;border-left-color:var(--mint)}
+.row button{border:0;background:none;display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;width:100%;min-width:0;padding:10px;text-align:left;font-size:14px}
+.row button>span:last-child{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.row strong{font-size:12px;font-weight:500}
+#list{max-height:clamp(260px,50vh,560px);overflow:auto;scrollbar-width:thin}
+#selection{margin-top:auto;background:#141f2e;padding:12px;border-top:1px solid var(--line)}
+#selection button{margin:6px 3px 0 0;font-size:13px;padding:7px 10px}
+article{padding:18px}
+#evidence h2{margin:10px 0 14px}
+.quote{padding:13px 16px;background:#1a263b;border-left:3px solid var(--blue);border-radius:0 6px 6px 0;font-size:15px;display:flex;gap:16px}
+.quote span{white-space:nowrap}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.answer{border:1px solid var(--line);padding:16px 18px;border-radius:9px;background:#101824}
+.answer p{margin:14px 0 7px;font-size:17px;line-height:1.8}
+.answer .sub{font-size:13px}
+.answer strong{font-size:13px}
+mark{background:#462f32;color:#ffc3ad;border-radius:3px;padding:1px 2px}
+.reason{padding:0 0 17px;line-height:1.8}
+.reason .sub{margin-bottom:5px}
+details{border-top:1px solid var(--line);padding:14px 0 0}
+details p{margin-top:8px;color:var(--soft)}
+#back{color:var(--mint)}
+dialog{width:min(610px,92vw);color:var(--ink);padding:25px}
+dialog::backdrop{background:#040812bd}
+dialog h2{margin:8px 0 16px}
+dialog p{margin:10px 0}
+dialog .actions{justify-content:flex-end;margin-top:22px}
+table{width:100%;border-collapse:collapse;margin:15px 0;text-align:left}
+td,th{border-bottom:1px solid var(--line);padding:10px 6px}
+th{font-weight:500;color:var(--soft)}
+#tools,#select{padding:9px 12px}
+#search{flex:1;min-width:0;padding:6px 9px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+#tools button,#select button{padding:4px 9px;font-size:13px}
+#empty{padding:24px}
+@media(max-width:1100px){
+  .tabs .sub{display:none}
+  .tabs button{padding:7px 9px}
+  .grid{gap:10px}
+  .answer{padding:12px}
+  .answer p{font-size:15px}
+}
+@media(max-width:900px){
+  .answers{grid-template-columns:1fr}
+  header{height:auto;padding:14px 0;flex-wrap:wrap}
+  .brand span{margin:0;padding-left:8px}
+  .grid{grid-template-columns:1fr}
+  #list{max-height:144px}
+  .row button{grid-template-columns:105px minmax(0,1fr);gap:12px}
+  #selection p{width:100%}
+  #selection{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  #selection button{width:auto;margin:0}
+  .hero{padding:16px 0}
+  .metric{font-size:23px}
+}
+@media(max-width:600px){
+  .actions button{font-size:13px;padding:7px}
+  .quote{display:block}
+  .quote span{display:block;margin-bottom:5px}
+  .tabs button{padding:6px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="29" height="26" viewBox="0 0 30 27" aria-hidden="true"><path fill="#71e2c7" d="M0 14 11 1h12L12 14zM7 26l8-10h9l-8 10z"/><path fill="#899ffc" d="M16 14 27 1h3L20 14zM1 26l8-10h3L5 26z"/></svg>
+    EvalRift <span>离线原型 · 合成样本</span>
+  </div>
+  <div class="actions">
+    <button id="import">预览字段映射</button>
+    <button id="share">摘要与快照预览</button>
+  </div>
+</header>
+<main>
+  <section class="hero line">
+    <div>
+
+      <h1 id="title"></h1>
+      <div id="description" class="sub"></div>
+    </div>
+    <div id="metric" class="metric"></div>
+  </section>
+  <div class="tabs" id="tabs" aria-label="分类筛选"></div>
+  <div class="grid">
+    <aside>
+      <div id="tools" class="line">
+        <input type="search" id="search" placeholder="搜索当前分类的 ID" aria-label="搜索当前分类的 ID">
+        <button id="reset">重置筛选</button>
+      </div>
+      <div id="select" class="line"></div>
+      <div id="list"></div>
+      <div id="selection"></div>
+    </aside>
+    <article id="evidence" aria-live="polite"></article>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<script src="../examples/prompt-comparison/samples.js"></script>
+<script>
+// 设计评审用固定场景。仅引用仓库中的合成样本，不接收外部输入。
+const el = id => document.getElementById(id)
+const groups = ['全部','退步','改善','均通过','均不通过','不可比较']
+const classify = s => s.a[0] ? (s.b[0] ? '均通过' : '退步') : (s.b[0] ? '改善' : '均不通过')
+const colors = {'退步':'red','改善':'mint','复测通过':'mint','仍不通过':'red'}
+const highlights = {'012':'三个工作日','031':'所有账户','052':'Excel 和 PDF'}
+let filter = '退步', active = '012', local = false, previous
+const picked = new Set()
+const category = s => {
+  if (!local) return classify(s)
+  if (!picked.has(s.id)) return '未选入'
+  if (!s.c) return '待返回'
+  return s.c[0] ? '复测通过' : '仍不通过'
+}
+const visible = () => samples.filter(s =>
+  (filter === '全部' || (filter === '已选' ? picked.has(s.id) : category(s) === filter)) &&
+  s.id.includes(el('search').value.trim().replace(/^#/,'')))
+function coverage() {
+  const returned = samples.filter(s => s.c && picked.has(s.id))
+  return {returned, outside:samples.filter(s => s.c).length-returned.length,
+    missing:picked.size-returned.length}
+}
+function summary() {
+  const rows = local ? coverage().returned : samples
+  const n = rows.length
+  const pass = key => rows.filter(row=>row[key][0]).length
+  const left = local ? 'B' : 'A', right = local ? 'C' : 'B'
+  const scope = local ? '已选 '+picked.size+' · 返回 '+n+' · 待返回 '+coverage().missing+' · 可比 '+n :
+    '可比 '+n+'/'+samples.length+' · 退步 '+rows.filter(s=>classify(s)==='退步').length+' · 改善 '+rows.filter(s=>classify(s)==='改善').length
+  const counts = [left,right].map(k => pass(k.toLowerCase())+'/'+n)
+  const result = n ? left+' 通过 '+counts[0]+' → '+right+' 通过 '+counts[1] : '暂无可比较判分'
+  return {scope,result}
+}
+function dialog(title, body, action='', fn) {
+  const box = el('modal')
+  box.innerHTML = '<small class="mint">交互预览　/　合成数据 · 不读写文件</small><h2 id="dialogTitle">'+title+'</h2>'+body+
+    '<div class="actions"><button id="dismiss">'+(action ? '取消' : '关闭')+'</button>'+
+    (action ? '<button class="primary" id="proceed">'+action+'</button>' : '')+'</div>'
+  el('dismiss').onclick = () => box.close()
+  if(action) el('proceed').onclick = () => { box.close(); fn() }
+  box.showModal()
+}
+function evidence() {
+  const row = samples.find(s => s.id === active)
+  if(!row) {
+    el('evidence').innerHTML = '<p id="empty">没有匹配的样本。请修改 ID 或重置筛选。</p>'
+    return
+  }
+  const status = category(row)
+  const keys = local && picked.has(row.id) && row.c ? ['b','c'] : ['a','b']
+  const names = {a:'基线',b:'候选',c:'复测'}
+  const cards = keys.map(k => {
+    const [ok,raw] = row[k]
+    const phrase = k === 'b' ? highlights[row.id] : k === 'c' && !ok ? '只有' : ''
+    const content = phrase ? raw.replace(phrase,'<mark>'+phrase+'</mark>') : raw
+    return '<div class="answer"><div class="line"><b>'+k.toUpperCase()+'　'+names[k]+'</b>'+
+      '<strong class="'+(ok?'mint':'red')+'">'+(ok?'✓ 通过':'× 不通过')+'</strong></div><p>'+content+'</p></div>'
+  }).join('')
+  el('evidence').innerHTML =
+    '<div class="line"><small class="blue">#'+row.id+'　/　<span class="'+(colors[status]||'')+'">'+status+'</span></small><span class="sub">原文明示 v1 · 预置判分</span></div>'+
+    '<h2>'+row.question+'</h2><div class="quote"><span class="blue">参考资料</span>'+row.source+'</div>'+
+    '<div class="answers">'+cards+'</div><div class="reason"><div class="sub">判分依据</div>'+
+    (local && picked.has(row.id) && row.c ? row.c[2] : row.reason)+'</div>'+
+    (local ? (row.c ? '<p class="sub">A 基线　'+row.a[1]+'</p>' : '<p class="blue">'+(status === '待返回' ? '已选入，C 尚无结果。' : '未选入本次复测。')+'仅展示 A/B。</p>') : '')+
+    '<details><summary>实验条件与证据来源</summary><p>固定问题、原文和判分规则。A 要求严格依据资料，B 要求简明回答。'+
+    (local?'C 增加「只用原文明示的事实，资料缺失时明确说明」。':'')+
+    '</p><p>仅当每项事实均有原文支持时才通过。来源为内置合成样本 #'+row.id+'，高亮为预设标记。</p></details>'
+}
+function selection() {
+  const rows = visible()
+  if(local) {
+    el('select').innerHTML = '<span>样本范围</span><span class="sub">'+rows.length+' 条</span>'
+    el('selection').innerHTML = '<button id="back">← 返回 A/B 对照</button>'
+    el('back').onclick = () => {
+      local = false
+      filter = previous.filter
+      el('search').value = previous.search
+      active = previous.active
+      render()
+      el('list').scrollTop = previous.scroll
+      el('attach').focus()
+    }
+    return
+  }
+  const count = rows.filter(s => picked.has(s.id)).length
+  el('select').innerHTML = '<label class="flex"><input id="all" type="checkbox">全选当前 '+rows.length+' 条</label><button id="clear">清空勾选</button>'
+  el('clear').disabled = !picked.size
+  el('clear').onclick = () => {picked.clear(); render(); el('search').focus()}
+  el('all').disabled = !rows.length
+  el('all').checked = rows.length > 0 && count === rows.length
+  el('all').indeterminate = count > 0 && count < rows.length
+  el('all').onchange = event => {
+    for(const row of rows) event.target.checked ? picked.add(row.id) : picked.delete(row.id)
+    render()
+    el('all').focus()
+  }
+  const hidden = picked.size-count
+  const disabled = picked.size ? '' : 'disabled'
+  el('selection').innerHTML = '<p class="sub" role="status">已选 '+picked.size+' 条'+(hidden?'，筛选外 '+hidden+' 条':'')+'</p>'+
+    '<button id="export" '+disabled+'>预览 ID 清单</button>'+
+    '<button class="primary" id="attach" '+disabled+'>预览复测结果</button>'
+  el('export').onclick = () => dialog('导出清单预览','<p>只含稳定 ID，不含原文、回答和判分。</p><pre>'+Array.from(picked,id => JSON.stringify({id})).join('\n')+'</pre>')
+  el('attach').onclick = () => {
+    const {returned,missing,outside} = coverage()
+    dialog('确认复测范围',
+      '<p>已选 ID　'+Array.from(picked).join('、')+'</p>'+
+      '<p>示例 C 匹配 '+returned.length+' 条，待返回 '+missing+' 条。另有 '+outside+' 条在选区外，不计入统计。</p>'+
+      '<p class="sub">仅比较选区中已有结果的样本，不调用模型。</p>', '查看复测结果', () => {
+        previous = {filter,active,scroll:el('list').scrollTop,search:el('search').value}
+        local = true
+        filter = '已选'
+        el('search').value = ''
+        active = (returned.find(s=>!s.c[0]) || visible().find(s=>!s.c) || visible()[0]).id
+        render()
+        el('case'+active).focus()
+      })
+  }
+}
+function render() {
+  const stats = summary()
+  el('title').textContent = local ? '局部复测　B → C' : '提示词对比　A → B'
+  el('description').textContent = stats.scope
+  el('metric').textContent = stats.result
+  const tabs = local ? ['已选','仍不通过','复测通过','待返回','未选入','全部'] : groups
+  el('tabs').innerHTML = tabs.map(g => {
+    const n = g === '全部' ? samples.length : g === '已选' ? picked.size : samples.filter(s=>category(s)===g).length
+    return '<button data-group="'+g+'" aria-pressed="'+(filter===g)+'" '+(n?'':'disabled')+'>'+g+'<b class="'+(colors[g]||'')+'">'+n+'</b></button>'
+  }).join('')+'<span class="sub">'+(local?'仅统计选区内可比项':'按可比样本统计')+'</span>'
+  for(const tab of el('tabs').querySelectorAll('button')) tab.onclick = () => {
+    filter = tab.dataset.group
+    active = visible()[0]?.id
+    render()
+    el('list').scrollTop = 0
+    el('tabs').querySelector('[aria-pressed=true]').focus()
+  }
+  el('list').innerHTML = visible().map(s => {
+    const state = category(s)
+    return '<div class="row '+(s.id===active?'active':'')+'">'+
+      (local?'':'<input aria-label="勾选 '+s.id+'" type="checkbox" data-pick="'+s.id+'" '+(picked.has(s.id)?'checked':'')+'>')+
+      '<button id="case'+s.id+'" data-id="'+s.id+'" aria-pressed="'+(s.id===active)+'"><span class="line"><small>#'+s.id+'</small>'+
+      '<strong class="'+(colors[state]||'')+'">'+state+'</strong></span><span>'+s.question+'</span></button></div>'
+  }).join('')
+  for(const check of el('list').querySelectorAll('input')) check.onchange = () => {
+    check.checked ? picked.add(check.dataset.pick) : picked.delete(check.dataset.pick)
+    selection()
+  }
+  const buttons = Array.from(el('list').querySelectorAll('button'))
+  buttons.forEach((button,i) => {
+    button.onclick = () => {
+      active = button.dataset.id
+      for(const item of buttons) {
+        item.parentElement.classList.toggle('active',item === button)
+        item.setAttribute('aria-pressed',item === button)
+      }
+      evidence()
+    }
+    button.onkeydown = event => {
+      if(!['ArrowDown','ArrowUp',' '].includes(event.key)) return
+      event.preventDefault()
+      if(event.key === ' ') return button.parentElement.querySelector('input')?.click()
+      const next = buttons[i+(event.key==='ArrowDown'?1:-1)]
+      if(next) {next.focus(); next.click()}
+    }
+  })
+  selection()
+  evidence()
+}
+el('import').onclick = () => dialog('比较两份已有结果',
+  '<p>预览字段映射　·　示例文件均为预设</p><table><tr><th>字段</th><th>A 基线.jsonl</th><th>B 候选.csv</th></tr>'+
+  '<tr><td>样本 ID</td><td>id　→ 012</td><td>case_id　→ 012</td></tr><tr><td>输入</td><td>question</td><td>input</td></tr>'+
+  '<tr><td>输出</td><td>answer</td><td>output</td></tr><tr><td>判分</td><td>passed</td><td>verdict</td></tr></table>'+
+  '<p class="mint">✓ 两侧各 9 条，ID 全部匹配，判分口径一致</p><p class="sub">打开内置示例将重置当前选择。</p>','打开示例对照',() => {
+    picked.clear()
+    el('search').value = ''
+    local = false
+    active = '012'
+    filter = '退步'
+    render()
+  })
+el('share').onclick = () => {
+  const stats = summary()
+  dialog('摘要与快照预览','<h3>'+el('title').textContent+'</h3><p>'+stats.scope+'</p><p>'+stats.result+'</p>'+
+    '<p>原文明示 v1 · 合成样本。'+(local?'仅反映选区内已返回的结果。':'')+'</p>'+
+    '<h3>本地快照</h3><p class="sub">快照包含输入、参考资料、回答、判分、映射和选区。原型不保存文件。</p>')
+}
+el('search').oninput = () => {
+  active = visible()[0]?.id
+  render()
+  el('list').scrollTop = 0
+}
+el('reset').onclick = () => {
+  filter = local ? '已选' : '全部'
+  el('search').value = ''
+  el('search').oninput()
+  el('search').focus()
+}
+render()
+</script>
+</body>
+</html>
