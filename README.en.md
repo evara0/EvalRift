@@ -8,6 +8,8 @@ Evaluate ranked RAG retrieval results locally against existing relevance judgmen
 
 ## Quick start
 
+[Try EvalRift online](https://evara0.github.io/EvalRift/) with the sample data or your own files. Evaluation runs in your browser. The hosted assistant supports local commands only.
+
 Download and extract the repository, then open `retrieval/index.html` in Chrome. The interface is in Chinese. The bundled examples run offline without installing packages or configuring a model.
 
 Expand question `#012`. Its second relevant document is ranked fourth. Switch from Top 3 to Top 5 to see recall rise from 50% to 100%. Changing K reuses the same retrieval results.
