@@ -64,7 +64,8 @@
       <section class="results" id="questions" tabindex="-1" aria-label="问题明细">
         <div class="list-tools">
           <h2>问题明细</h2>
-          <small id="count"></small>
+          <small id="count" aria-live="polite"></small>
+          <button id="missed" aria-pressed="false"></button>
           <label class="search push"
             ><span data-icon="search"></span
             ><input id="search" type="search" aria-label="搜索问题" placeholder="搜索问题或 ID"
@@ -122,68 +123,73 @@
       </div>
       <div class="importArea">
         <div class="line">
-          <button id="pick" class="primary"><span data-icon="upload"></span>选择检索结果</button>
+          <button id="pick" class="primary">
+            <span data-icon="upload"></span><span id="pickText">选择检索结果</span>
+          </button>
           <button id="pickGold">关联标注文件</button>
           <button id="clearGold" hidden>移除标注</button>
           <button class="link push" id="template">下载模板</button>
         </div>
-        <p>JSONL、JSON 数组或 CSV，每题一行，每份不超过 5 MiB。</p>
+        <p>支持 JSONL、JSON 数组和 CSV · 每份最大 5 MiB</p>
       </div>
       <input hidden id="file" type="file" accept=".jsonl,.json,.ndjson,.csv,.txt" />
       <input hidden id="goldFile" type="file" accept=".jsonl,.json,.ndjson,.csv,.txt" />
-      <div class="line"><strong id="draftName"></strong></div>
-      <details id="rawPreview">
-        <summary>预览原始字段</summary>
-        <pre id="rawExample"></pre>
-      </details>
-      <details id="basic" open>
-        <summary>字段映射</summary>
-        <div class="grid" id="fields"></div>
-        <datalist id="paths"></datalist>
-        <small>每题只用一种标注。多列用逗号分隔，嵌套字段用点路径。</small>
-      </details>
-      <label class="scope"
-        >文档标注范围<select id="scope">
-          <option value="unknown">未确认 / 部分候选池</option>
-          <option value="complete">确认覆盖全部相关文档</option>
-        </select></label
-      >
-      <small>仅位置标注无需确认范围。请提供未截断的返回列表。</small>
-      <details id="advanced">
-        <summary>片段、身份映射与分数</summary>
-        <div class="grid" id="more"></div>
-        <label
-          >检索分数类型<select id="kind">
-            <option value="other">不确定</option>
-            <option value="similarity">相似度 · 越大越好</option>
-            <option value="distance">距离 · 越小越好</option>
+      <div id="configuration">
+        <strong id="draftName"></strong>
+        <p id="detected"></p>
+        <details id="rawPreview">
+          <summary>预览原始字段</summary>
+          <pre id="rawExample"></pre>
+        </details>
+        <details id="basic" open>
+          <summary>字段映射</summary>
+          <div class="grid" id="fields"></div>
+          <datalist id="paths"></datalist>
+          <small>每题只用一种标注。多列用逗号分隔，嵌套字段用点路径。</small>
+        </details>
+        <label class="scope"
+          >文档标注范围<select id="scope">
+            <option value="unknown">未确认 / 部分候选池</option>
+            <option value="complete">确认覆盖全部相关文档</option>
           </select></label
         >
-        <label
-          >身份表 JSON · 未指定时使用原 ID<textarea
-            id="identity"
-            rows="3"
-            placeholder='{"documents":{"x":"D1","y":"D2"}}'
-          ></textarea>
-        </label>
-      </details>
-      <details id="mapAgent">
-        <summary>助手建议映射</summary>
-        <div class="line">
-          <input id="suggestion" placeholder="例如 docs=results 或 x → D1" aria-label="映射指令" /><button
-            id="advise"
+        <small>标注须包含未检出的相关文档。仅按位置标注时可跳过。</small>
+        <details id="advanced">
+          <summary>高级设置 · 片段、身份映射与分数</summary>
+          <div class="grid" id="more"></div>
+          <label
+            >检索分数类型<select id="kind">
+              <option value="other">不确定</option>
+              <option value="similarity">相似度 · 越大越好</option>
+              <option value="distance">距离 · 越小越好</option>
+            </select></label
           >
-            生成草案
-          </button>
-        </div>
-      </details>
+          <label
+            >身份表 JSON · 未指定时使用原 ID<textarea
+              id="identity"
+              rows="3"
+              placeholder='{"documents":{"x":"D1","y":"D2"}}'
+            ></textarea>
+          </label>
+        </details>
+        <details id="mapAgent">
+          <summary>助手建议映射</summary>
+          <div class="line">
+            <input id="suggestion" placeholder="例如 docs=results 或 x → D1" aria-label="映射指令" /><button
+              id="advise"
+            >
+              生成草案
+            </button>
+          </div>
+        </details>
+      </div>
       <div class="line examples">
         <button id="nested" class="link">试用片段示例</button
         ><button id="demo" class="link">恢复默认示例</button>
       </div>
       <footer>
         <div id="preview" role="status"></div>
-        <div class="line">
+        <div class="line" id="actions">
           <button id="previewBtn">检查映射</button
           ><button class="push primary" id="apply">确认映射并评估</button>
         </div>

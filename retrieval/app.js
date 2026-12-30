@@ -162,7 +162,7 @@ function list() {
   const slice = visible.slice(page * 25, page * 25 + 25)
   if (!slice.some((r) => r.id === state.selected)) state.selected = null
   for (const r of slice) {
-    const btn = add($('list'), 'button', '', 'row')
+    const btn = add($('list'), 'button', '', r.hit ? 'row' : 'row missed')
     const open = state.selected === r.id
     btn.setAttribute('aria-expanded', String(open))
     const title = add(btn, 'span', '', 'question')
@@ -226,10 +226,15 @@ function render() {
     const body = add(stat, 'div')
     add(body, 'span', title)
     add(body, 'b', score)
+    add(body, 'small', n === state.rows.length ? '全部 ' + n + ' 题' : n + ' 题适用')
     stat.title = title + '@' + state.k + ' · ' + coverage + ' 题适用'
     stat.setAttribute('aria-label', stat.title + ' · ' + score)
   }
   const missed = state.rows.filter((r) => !r.hit).length
+  const onlyMissed = state.filter === 'miss'
+  $('missed').textContent = onlyMissed ? '查看全部' : missed ? missed + ' 题未命中' : '全部命中'
+  $('missed').disabled = !missed && !onlyMissed
+  $('missed').setAttribute('aria-pressed', String(onlyMissed))
   $('assistantSummary').textContent =
     'Top ' + state.k + ' 共 ' + state.rows.length + ' 题，' + (missed ? missed + ' 题未命中。' : '全部命中。')
   list()
@@ -275,6 +280,7 @@ $('demo').onclick = () => {
   $('mapping').close()
   demo()
 }
+$('missed').onclick = () => execute({ action: 'evaluate', filter: state.filter === 'miss' ? 'all' : 'miss' })
 $('filter').onchange = () => execute({ action: 'evaluate', filter: $('filter').value })
 $('search').oninput = () => {
   page = 0
@@ -335,7 +341,42 @@ function formMapping() {
     kind: $('kind').value,
   }
 }
+function mappingSummary() {
+  const names = {
+    query: '问题 ID',
+    docs: '检索结果',
+    grades: '分级标注',
+    binary: '相关文档',
+    labels: '位置等级',
+    document: '文档 ID',
+    chunk: '片段 ID',
+    score: '分数',
+    scores: '分数数组',
+    annotationId: '标注问题 ID',
+  }
+  const summary = $('detected')
+  summary.replaceChildren()
+  for (const [key, label] of Object.entries(names)) {
+    const path = slots[key].value.trim()
+    if (path) add(add(summary, 'span', label + ' '), 'strong', path)
+  }
+  if (!summary.childElementCount) summary.textContent = '请展开字段映射，指定问题和检索结果。'
+}
 function openDraft(input, showFields = true) {
+  const picking = !input
+  $('mapping').classList.toggle('picking', picking)
+  $('mappingTitle').textContent = picking ? '导入数据' : '核对数据与映射'
+  $('pickText').textContent = picking ? '选择检索结果或拖入文件' : '更换文件'
+  for (const id of ['configuration', 'actions', 'pickGold']) $(id).hidden = picking
+  $('clearGold').hidden = !input?.gold
+  if (picking) {
+    setPanel(false)
+    draft = null
+    notice('')
+    $('mapping').showModal()
+    $('pick').focus()
+    return
+  }
   setPanel(false)
   $('basic').open = showFields
   $('rawPreview').open = false
@@ -353,7 +394,7 @@ function openDraft(input, showFields = true) {
     2,
   ).slice(0, 3500)
   $('advanced').open = showFields && Boolean(m.chunk || m.document || m.identity?.documents)
-  $('clearGold').hidden = !draft.gold
+  mappingSummary()
   $('draftName').textContent =
     input.name + (input.gold ? ' + ' + input.goldName : '') + ' · ' + input.raw.length + ' 条结果'
   $('paths').replaceChildren()
@@ -371,10 +412,12 @@ function columns(src) {
   ].slice(0, 100)
 }
 function prepare(input) {
-  openDraft({ ...input, mapping: Retrieval.suggest(input.raw, input.gold) })
+  const mapping = Retrieval.suggest(input.raw, input.gold)
+  const ready = mapping.query && mapping.docs && (mapping.grades || mapping.binary || mapping.labels)
+  openDraft({ ...input, mapping }, !ready)
 }
 $('edit').onclick = () => openDraft({ ...state })
-$('load').onclick = () => openDraft({ ...state }, false)
+$('load').onclick = () => openDraft(null)
 $('pick').onclick = () => $('file').click()
 $('pickGold').onclick = () => $('goldFile').click()
 $('clearGold').onclick = () => prepare({ raw: draft.raw, name: draft.name })
@@ -400,25 +443,42 @@ $('nested').onclick = () =>
       scope: 'complete',
     },
   })
+$('pick').ondragover = (e) => {
+  e.preventDefault()
+  $('pick').classList.add('dragging')
+}
+$('pick').ondragleave = () => $('pick').classList.remove('dragging')
+$('pick').ondrop = (e) => {
+  e.preventDefault()
+  $('pick').classList.remove('dragging')
+  if (e.dataTransfer.files.length !== 1) return notice('请一次拖入一份检索结果。', true)
+  $('file').files = e.dataTransfer.files
+  $('file').dispatchEvent(new Event('change'))
+}
 for (const name of ['file', 'goldFile'])
   $(name).onchange = async (e) => {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file) return
+    const current = draft
     try {
       if (file.size > 5 * 1024 * 1024) throw Error('每份文件上限为 5 MiB')
       const rows = Retrieval.parse(
         new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()),
         file.name,
       )
+      if (!$('mapping').open || draft !== current) return
       if (name === 'file') prepare({ raw: rows, name: file.name })
       else prepare({ ...draft, gold: rows, goldName: file.name })
     } catch (err) {
-      if (!$('mapping').open) openDraft({ ...state })
+      if (!$('mapping').open || draft !== current) return
       notice(file.name + ' 读取失败，保留原数据。' + err.message, true)
     }
   }
-$('mapping').oninput = () => notice('')
+$('mapping').oninput = () => {
+  notice('')
+  mappingSummary()
+}
 function inspect(apply) {
   try {
     const mapping = formMapping()
@@ -440,7 +500,12 @@ function inspect(apply) {
       $('mapping').close()
     }
   } catch (e) {
-    $('basic').open = true
+    if ($('scope').value !== 'complete' && (slots.grades.value || slots.binary.value)) {
+      $('scope').focus()
+      $('scope').scrollIntoView({ block: 'center' })
+    } else {
+      $('basic').open = true
+    }
     notice(e.message, true)
   }
 }
