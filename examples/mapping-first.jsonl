@@ -1,0 +1,2 @@
+{"request_no":"Q01","input_content":"退货窗口多长？","search_results":[{"id":"C01","parent_id":"S01","source_doc":"D01","similarity":0.91},{"id":"C02","parent_id":"S02","source_doc":"D02","similarity":0.78}],"expected_documents":["D01"]}
+{"request_no":"Q02","input_content":"怎样更新地址？","search_results":[{"id":"C03","parent_id":"S03","source_doc":"D03","similarity":0.83}],"expected_documents":["D03"]}

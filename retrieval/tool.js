@@ -80,7 +80,8 @@ const RetrievalTool = (() => {
     } else if (schema.type === 'array') {
       requireValid(Array.isArray(value) && value.length <= 100)
       value.forEach((v) => validate(schema.items, v))
-    } else if (schema.type === 'integer')
+    } else if (schema.type === 'boolean') requireValid(typeof value === 'boolean')
+    else if (schema.type === 'integer')
       requireValid(Number.isInteger(value) && value >= schema.minimum && value <= schema.maximum)
     else
       requireValid(
@@ -157,6 +158,6 @@ const RetrievalTool = (() => {
     )
     return { k, rows, summary, filter, visible, selected: args.queryId || ctx.selected }
   }
-  return { spec, slots, filters, indicators, checked, local, run }
+  return { spec, slots, filters, indicators, checked, validate, local, run }
 })()
 if (typeof module !== 'undefined') module.exports = RetrievalTool

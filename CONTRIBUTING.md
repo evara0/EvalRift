@@ -2,6 +2,8 @@
 
 先阅读[输入与计分约定](docs/first-release.md)。涉及指标的讨论，请给出能手算的最小样例，注明截断位置 K、标注覆盖范围和文档粒度。
 
+开发前请阅读 [AGENTS.md](AGENTS.md)，为每个任务新建独立 worktree。提交时记录开发者与 Agent 的关键交互、决策及其与开发主线的关系。
+
 ## 本地开发
 
 项目使用原生 HTML、CSS、JavaScript 和 Node.js 内置模块。使用 Node.js 22 或更高版本，无需执行 `npm install`。
@@ -14,12 +16,20 @@ node server.js
 
 | 位置 | 职责 |
 | --- | --- |
+| `retrieval/files.js` | 本地文件分派、Excel 工作表和 Parquet 记录读取 |
 | `retrieval/adapter.js` | 文件解析、列映射、身份核对和排名投影 |
 | `retrieval/metrics.js` | 逐题计算和适用样本汇总 |
 | `retrieval/tool.js` | 单工具参数校验、本地指令和评估动作 |
 | `retrieval/app.js` | 导入、映射确认、明细展示和导出 |
 | `server.js` | 本地静态资源与可选模型接口 |
 | `contracts/retrieval/` | 标准记录 Schema、数据样例与契约测试 |
+
+仅在更新离线解析库时执行以下命令。请一起检查锁文件、`retrieval/vendor/` 下的构建产物与第三方许可声明。
+
+```sh
+npm ci --prefix tools/readers --ignore-scripts
+npm run build --prefix tools/readers
+```
 
 ## 功能目录
 
@@ -32,7 +42,7 @@ node server.js
 ## 验证改动
 
 ```sh
-node --test navigation.test.js retrieval/metrics.test.js retrieval/retrieval.test.js contracts/retrieval/examples.test.js
+node --test navigation.test.js retrieval/*.test.js contracts/retrieval/*.test.js
 ```
 
 - 修改适配或计分逻辑时，请增加成功与失败样例。重点核对重复 ID、片段归属、等级 0、位置错位、空返回、短返回和标注范围。

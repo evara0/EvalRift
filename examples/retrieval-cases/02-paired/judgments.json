@@ -1,0 +1,37 @@
+[
+  {
+    "case_id": "005",
+    "relevant_doc_ids": [
+      "物流跟踪",
+      "运单查询"
+    ]
+  },
+  {
+    "case_id": "004",
+    "relevant_doc_ids": [
+      "地址管理",
+      "修改订单"
+    ]
+  },
+  {
+    "case_id": "003",
+    "relevant_doc_ids": [
+      "重置密码",
+      "账号验证"
+    ]
+  },
+  {
+    "case_id": "002",
+    "relevant_doc_ids": [
+      "发票修改",
+      "开票记录"
+    ]
+  },
+  {
+    "case_id": "001",
+    "relevant_doc_ids": [
+      "退款申请",
+      "退款条件"
+    ]
+  }
+]

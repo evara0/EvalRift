@@ -1,0 +1,72 @@
+[
+  {
+    "query_id": "001",
+    "question": "怎么申请退款？",
+    "retrieved_doc_ids": [
+      "退款申请",
+      "积分兑换",
+      "退款条件"
+    ],
+    "relevance_labels": [
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "query_id": "002",
+    "question": "发票抬头怎么修改？",
+    "retrieved_doc_ids": [
+      "会员权益",
+      "积分兑换",
+      "发票修改"
+    ],
+    "relevance_labels": [
+      0,
+      0,
+      2
+    ]
+  },
+  {
+    "query_id": "003",
+    "question": "忘记密码如何重置？",
+    "retrieved_doc_ids": [
+      "积分兑换",
+      "会员权益",
+      "优惠券规则"
+    ],
+    "relevance_labels": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "query_id": "004",
+    "question": "如何更换收货地址？",
+    "retrieved_doc_ids": [
+      "修改订单",
+      "地址管理",
+      "积分兑换"
+    ],
+    "relevance_labels": [
+      1,
+      2,
+      0
+    ]
+  },
+  {
+    "query_id": "005",
+    "question": "怎么查询物流？",
+    "retrieved_doc_ids": [
+      "物流跟踪",
+      "会员权益",
+      "优惠券规则"
+    ],
+    "relevance_labels": [
+      2,
+      0,
+      0
+    ]
+  }
+]

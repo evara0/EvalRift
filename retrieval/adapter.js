@@ -87,7 +87,7 @@ const Retrieval = (() => {
         if (!/qrels|grades|judgments|ground_truth|标注/i.test(k)) walk(v, base + k + '.', level + 1)
       }
     }
-    rows.slice(0, 30).forEach((r) => walk(r))
+    for (const row of rows) walk(row)
     return [...keys]
   }
   const aliases = {
@@ -111,17 +111,35 @@ const Retrieval = (() => {
     chunk: ['segment.id', 'chunk_id', 'chunk'],
     score: ['score', 'distance', 'similarity'],
   }
+  function match(list, key) {
+    for (const alias of aliases[key]) {
+      const field = list.find((name) => name.toLowerCase() === alias.toLowerCase())
+      if (field) return field
+    }
+    return ''
+  }
+  function itemFields(rows, docs) {
+    function* items() {
+      for (const row of rows) {
+        for (const key of docs.split(',').filter(Boolean)) {
+          let value
+          try {
+            value = decoded(read(row, key.trim()))
+          } catch {
+            // Defer malformed JSON to the adapter's row-specific error.
+            continue
+          }
+          if (Array.isArray(value)) yield* value
+        }
+      }
+    }
+    return fields(items())
+  }
   function suggest(rows, annotations) {
     const keys = fields(rows),
       gold = annotations ? fields(annotations) : keys
-    const match = (list, key) =>
-      aliases[key].map((a) => list.find((k) => k.toLowerCase() === a.toLowerCase())).find(Boolean) || ''
     const docs = match(keys, 'docs')
-    const items = rows
-      .slice(0, 30)
-      .map((r) => read(r, docs))
-      .find((v) => Array.isArray(v) && v.length)
-    const inner = items ? fields(items) : []
+    const inner = itemFields(rows, docs)
     return {
       query: match(keys, 'query'),
       text: match(keys, 'text') || match(gold, 'text'),
@@ -135,6 +153,31 @@ const Retrieval = (() => {
       chunk: match(inner, 'chunk'),
       score: match(inner, 'score'),
     }
+  }
+  const judgmentKeys = ['grades', 'binary', 'labels']
+  function formats(mapping, hasItems) {
+    const kinds = judgmentKeys.filter((key) => mapping[key])
+    const result = hasItems
+      ? 'items'
+      : mapping.docs?.includes(',')
+        ? 'columns'
+        : !mapping.docs && mapping.labels && kinds.length === 1
+          ? 'positions'
+          : 'list'
+    return { result, judgment: kinds.length > 1 ? 'mixed' : kinds[0] || 'grades' }
+  }
+  // Only the selected representations participate in validation and scoring.
+  function activeMapping(values, result, judgment) {
+    const m = { ...values }
+    if (result === 'positions') {
+      judgment = 'labels'
+      m.docs = m.scores = ''
+    }
+    if (result !== 'items') m.document = m.chunk = m.score = ''
+    else if (m.score) m.scores = ''
+    if (result !== 'columns' && m.docs) m.docs = m.docs.split(',')[0]
+    for (const key of judgmentKeys) if (judgment !== 'mixed' && judgment !== key) m[key] = ''
+    return m
   }
   function decoded(v) {
     if (typeof v === 'string' && /^[\s]*[[{]/.test(v)) return JSON.parse(v)
@@ -329,6 +372,6 @@ const Retrieval = (() => {
     for (const q of reference.keys()) check(seen.has(q), '标注没有配对的检索结果 ' + q)
     return records
   }
-  return { parse, fields, suggest, adapt, project }
+  return { parse, fields, itemFields, match, suggest, formats, activeMapping, adapt, project, aliases, read, decoded }
 })()
 if (typeof module !== 'undefined') module.exports = Retrieval

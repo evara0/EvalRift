@@ -26,6 +26,9 @@
         <button id="load" class="primary" aria-label="导入数据" title="导入数据">
           <span data-icon="upload"></span>导入<span class="long">数据</span>
         </button>
+        <button id="modelSettings" aria-label="模型设置" title="模型设置" aria-haspopup="dialog">
+          <span data-icon="model"></span><span>模型设置</span>
+        </button>
         <button
           id="assistant"
           aria-label="评估助手"
@@ -97,6 +100,10 @@
       </div>
       <div id="assistantSummary"></div>
       <div id="messages" aria-live="polite"></div>
+      <div class="line assistantLinks">
+        <button id="panelMemory" class="link">映射记忆</button>
+        <button id="panelModel" class="link" aria-haspopup="dialog">模型设置</button>
+      </div>
       <form id="chat">
         <div class="chips">
           <button type="button">查看未命中</button><button type="button">评估 Top 5</button
@@ -122,78 +129,173 @@
         <button class="quiet push" data-close aria-label="关闭"><span data-icon="close"></span></button>
       </div>
       <div class="importArea">
-        <div class="line">
-          <button id="pick" class="primary">
-            <span data-icon="upload"></span><span id="pickText">选择检索结果</span>
-          </button>
-          <button id="pickGold">关联标注文件</button>
-          <button id="clearGold" hidden>移除标注</button>
-          <button class="link push" id="template">下载模板</button>
+        <div class="fileSlots">
+          <div>
+            <button id="pick" class="dropSlot">
+              <span data-icon="upload"></span>选择检索结果<strong id="fileHint" aria-live="polite"></strong
+              ><small id="fileState"></small>
+            </button>
+            <button class="quiet" id="removeFile" aria-label="移除待提交的检索结果" hidden>
+              <span data-icon="close"></span>
+            </button>
+          </div>
+          <div>
+            <button id="pickGold" class="dropSlot">
+              <span data-icon="upload"></span>关联标注文件（可选）<strong
+                id="goldFileHint"
+                aria-live="polite"
+              ></strong
+              ><small id="goldFileState"></small>
+            </button>
+            <button class="quiet" id="removeGoldFile" aria-label="移除待提交的标注" hidden>
+              <span data-icon="close"></span>
+            </button>
+          </div>
         </div>
-        <p>支持 JSONL、JSON 数组和 CSV · 每份最大 5 MiB</p>
+        <p>XLSX、CSV、JSONL、JSON、Parquet</p>
+        <div class="line">
+          <button class="link" id="template">下载模板</button>
+          <button class="push" id="smartUpload" disabled><span data-icon="spark"></span>Agent 智能映射</button>
+          <button class="primary" id="submitFiles" disabled>提交文件</button>
+        </div>
+        <small id="uploadPrivacy" hidden>智能映射会向模型发送字段结构与相关纠正摘要。原始行留在本机。</small>
+        <div id="fileStatus" role="status"></div>
       </div>
-      <input hidden id="file" type="file" accept=".jsonl,.json,.ndjson,.csv,.txt" />
-      <input hidden id="goldFile" type="file" accept=".jsonl,.json,.ndjson,.csv,.txt" />
-      <div id="configuration">
-        <strong id="draftName"></strong>
-        <p id="detected"></p>
+      <input hidden id="file" type="file" accept=".xlsx,.xls,.parquet,.jsonl,.json,.ndjson,.csv,.txt" />
+      <input hidden id="goldFile" type="file" accept=".xlsx,.xls,.parquet,.jsonl,.json,.ndjson,.csv,.txt" />
+      <div id="mappingBody" hidden>
+        <section class="mappingAssist" aria-label="智能映射">
+          <div class="line">
+            <button id="recommend" disabled><span data-icon="spark"></span>Agent 智能映射</button>
+            <span id="mapMode">本地规则</span>
+            <button class="link push" id="manageMemory">映射记忆</button>
+          </div>
+          <small id="mapPrivacy">在浏览器内分析字段，仅更新草案。</small>
+          <label class="mappingSource">来源系统<input id="memorySource" maxlength="80" placeholder="可选，用于区分不同来源的记忆" /></label>
+          <small id="memoryHint">成功评估后在本机记住手动纠正</small>
+          <div id="recommendStatus" role="status"></div>
+          <div class="line" id="pickActions" hidden>
+            <button id="undoPick">撤销应用</button>
+            <button id="acceptPicks" class="primary push">一键应用可靠建议</button>
+          </div>
+          <div id="picks"></div>
+          <small id="unmatched" hidden></small>
+        </section>
         <details id="rawPreview">
-          <summary>预览原始字段</summary>
+          <summary>原始字段<span id="draftName"></span></summary>
           <pre id="rawExample"></pre>
         </details>
         <details id="basic" open>
           <summary>字段映射</summary>
-          <div class="grid" id="fields"></div>
-          <datalist id="paths"></datalist>
-          <small>每题只用一种标注。多列用逗号分隔，嵌套字段用点路径。</small>
+          <fieldset class="entity">
+            <legend>问题</legend>
+            <div class="grid" id="queryFields"></div>
+          </fieldset>
+          <fieldset class="entity">
+            <legend>检索结果</legend>
+            <div class="grid" id="resultFields">
+              <label
+                >结果格式
+                <select id="resultFormat">
+                  <option value="list">文档 ID 列表</option>
+                  <option value="columns">按排名分列</option>
+                  <option value="items">命中项对象数组</option>
+                  <option value="positions">仅位置，无文档 ID</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="entity">
+            <legend>相关性标注</legend>
+            <div class="grid" id="judgmentFields">
+              <label
+                >标注格式
+                <select id="judgmentFormat">
+                  <option value="grades">文档 ID → 相关性等级</option>
+                  <option value="binary">相关文档 ID 列表</option>
+                  <option value="labels">按排名标注等级</option>
+                  <option value="mixed">逐题混合标注</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
         </details>
-        <label class="scope"
-          >文档标注范围<select id="scope">
-            <option value="unknown">未确认 / 部分候选池</option>
-            <option value="complete">确认覆盖全部相关文档</option>
-          </select></label
-        >
-        <small>标注须包含未检出的相关文档。仅按位置标注时可跳过。</small>
-        <details id="advanced">
-          <summary>高级设置 · 片段、身份映射与分数</summary>
-          <div class="grid" id="more"></div>
-          <label
-            >检索分数类型<select id="kind">
-              <option value="other">不确定</option>
-              <option value="similarity">相似度 · 越大越好</option>
-              <option value="distance">距离 · 越小越好</option>
-            </select></label
-          >
-          <label
-            >身份表 JSON · 未指定时使用原 ID<textarea
-              id="identity"
-              rows="3"
-              placeholder='{"documents":{"x":"D1","y":"D2"}}'
-            ></textarea>
+        <footer>
+          <div id="preview" role="status"></div>
+          <div class="line"><button class="push primary" id="apply">确认映射并评估</button></div>
+        </footer>
+      </div>
+    </dialog>
+    <dialog id="sheetPicker" aria-labelledby="sheetTitle">
+      <div class="line">
+        <h2 id="sheetTitle">选择工作表</h2>
+        <button class="quiet push" data-close aria-label="关闭"><span data-icon="close"></span></button>
+      </div>
+      <p id="bookName"></p>
+      <div class="sheetRole">
+        <label
+          ><span id="sheetRole"></span
+          ><select id="mainSheet" aria-describedby="sheetPreview"></select
+        ></label>
+        <p id="sheetPreview" role="status"></p>
+      </div>
+      <div class="sheetRole" id="optionalGold">
+        <label>标注表（可选）<select id="secondSheet" aria-describedby="goldPreview"></select></label>
+        <p id="goldPreview" role="status"></p>
+      </div>
+      <div class="line">
+        <button class="push" data-close>取消</button>
+        <button class="primary" id="useSheets" disabled>继续映射</button>
+      </div>
+    </dialog>
+    <dialog id="modelDialog" aria-labelledby="modelTitle">
+      <div class="line">
+        <span class="modelIcon" data-icon="model"></span>
+        <h2 id="modelTitle">模型设置</h2>
+        <button class="quiet push" data-close aria-label="关闭模型设置"><span data-icon="close"></span></button>
+      </div>
+      <p id="modelStatus" role="status"></p>
+      <div id="modelOffline" hidden>
+        <p>请在项目目录运行 <code>node server.js</code>，再从本机服务打开模型设置。当前页面仍支持本地映射和评估。</p>
+        <a href="http://127.0.0.1:7317/" target="_blank" rel="noopener noreferrer">打开本机 EvalRift ↗</a>
+      </div>
+      <form id="modelForm" hidden autocomplete="off">
+        <fieldset id="modelFields">
+          <label>API 根地址
+            <input type="url" id="modelBase" required maxlength="1024" spellcheck="false" placeholder="https://api.example.com/v1" />
           </label>
-        </details>
-        <details id="mapAgent">
-          <summary>助手建议映射</summary>
+          <small>使用兼容 Chat Completions 的服务。自动追加 /chat/completions。</small>
+          <label>模型名称
+            <input id="modelName" required maxlength="256" spellcheck="false" placeholder="填写服务提供的模型 ID" />
+          </label>
+          <label>API 密钥（可选）
+            <input type="password" id="modelKey" maxlength="4096" autocomplete="new-password" placeholder="无需鉴权时留空" />
+          </label>
+          <label class="modelOption" id="keepKeyRow" hidden><input id="keepKey" type="checkbox" />沿用此地址的现有密钥</label>
+          <label class="modelOption"><input id="persistModel" type="checkbox" />重启服务后保留配置</label>
+          <small id="persistHint"></small>
+          <p class="modelNote">测试仅发送合成字段。保存后，评估助手和智能映射会使用此服务，发送指令或字段结构与相关纠正摘要。</p>
           <div class="line">
-            <input id="suggestion" placeholder="例如 docs=results 或 x → D1" aria-label="映射指令" /><button
-              id="advise"
-            >
-              生成草案
-            </button>
+            <button id="resetModel" type="button" class="link" hidden>恢复启动设置</button>
+            <button id="testModel" class="push" type="button">测试连接</button>
+            <button id="saveModel" class="primary" type="submit">保存并应用</button>
           </div>
-        </details>
+        </fieldset>
+      </form>
+      <div id="modelFeedback" role="status"></div>
+    </dialog>
+    <dialog id="memoryDialog" aria-labelledby="memoryTitle">
+      <div class="line">
+        <h2 id="memoryTitle">映射记忆</h2>
+        <button class="push quiet" data-close aria-label="关闭"><span data-icon="close"></span></button>
       </div>
-      <div class="line examples">
-        <button id="nested" class="link">试用片段示例</button
-        ><button id="demo" class="link">恢复默认示例</button>
+      <p>仅保存在当前浏览器。记录成功评估后手动改正的字段，不保存原始行。关闭后暂停记录和推荐。</p>
+      <div class="line">
+        <label class="memoryToggle"><input id="memoryEnabled" type="checkbox" />启用映射记忆</label>
+        <button id="clearMemory" class="push">清空记忆</button>
       </div>
-      <footer>
-        <div id="preview" role="status"></div>
-        <div class="line" id="actions">
-          <button id="previewBtn">检查映射</button
-          ><button class="push primary" id="apply">确认映射并评估</button>
-        </div>
-      </footer>
+      <p id="memoryStatus" role="status"></p>
+      <div id="memoryRows"></div>
     </dialog>
     <dialog id="guide" aria-labelledby="guideTitle">
       <div class="line">
@@ -221,7 +323,12 @@
     <script src="../navigation.js"></script>
     <script src="metrics.js"></script>
     <script src="adapter.js"></script>
+    <script src="files.js"></script>
     <script src="tool.js"></script>
+    <script src="mapping-agent.js"></script>
+    <script src="mapping-memory.js"></script>
     <script src="app.js"></script>
+    <script src="mapping-ui.js"></script>
+    <script src="model-ui.js"></script>
   </body>
 </html>

@@ -1,0 +1,2 @@
+{"request_no":"Q03","input_content":"退款何时到账？","search_results":[{"id":"C04","parent_id":"S04","source_doc":"D04","similarity":0.92}],"expected_documents":["D04"]}
+{"request_no":"Q04","input_content":"如何使用优惠券？","search_results":[{"id":"C05","parent_id":"S05","source_doc":"D05","similarity":0.79},{"id":"C06","parent_id":"S06","source_doc":"D06","similarity":0.76}],"expected_documents":["D06"]}

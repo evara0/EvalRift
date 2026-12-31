@@ -27,7 +27,9 @@ jobs:
         run: |
           mkdir _site
           cp navigation.css navigation.js _site/
-          cp retrieval/{style.css,metrics.js,adapter.js,tool.js,app.js} _site/
+          cp retrieval/{style.css,metrics.js,adapter.js,files.js,tool.js,mapping-agent.js,mapping-memory.js,app.js,mapping-ui.js,model-ui.js} _site/
+          mkdir _site/vendor
+          cp retrieval/vendor/{excel.js,parquet.js} _site/vendor/
           sed 's|\.\./navigation\.|navigation.|g' retrieval/index.html > _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:

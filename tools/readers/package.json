@@ -1,0 +1,14 @@
+{
+  "name": "evalrift-readers",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@e965/xlsx": "0.20.3",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.2",
+    "fzstd": "0.1.1",
+    "hyparquet": "1.35.3"
+  }
+}
