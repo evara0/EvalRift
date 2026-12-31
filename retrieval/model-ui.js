@@ -22,13 +22,9 @@ const modelHeaders = (() => {
     $('modelSettings').classList.toggle('connected', model)
     $('modelSettings').title = model ? '模型设置 · ' + next.name : '模型设置'
     $('mode').textContent = model ? '模型 Agent' : '本地指令'
-    $('mapMode').textContent = model ? '已配置模型' : '本地规则'
     $('privacy').textContent = model
       ? '聊天发送指令、顶层字段名和 K。智能映射另发字段结构与相关纠正摘要。'
       : '所有数据在浏览器内处理'
-    $('mapPrivacy').textContent = model
-      ? '点击后向模型发送字段名、类型、结构特征和相关纠正摘要。原始行留在本地。'
-      : '在浏览器内分析字段，仅更新草案。'
     $('uploadPrivacy').hidden = !model
   }
   function hints() {

@@ -35,6 +35,9 @@ const sample = [
 const $ = (id) => document.getElementById(id)
 const tool = RetrievalTool
 const icons = {
+  file: 'M5 2h9l5 5v15H5z M14 2v6h5M8 12h8m-8 3h8m-8 3h8',
+  sheet: 'M5 2h9l5 5v15H5z M14 2v6h5M8 12h8v6H8zM12 12v6M8 15h8',
+  warning: 'M12 2 1 21h22L12 2ZM12 9v5m0 3v.2',
   agree: 'm2 12 5 5L17 7m-6 8 2 2L23 7',
   split: 'M12 21v-8L4 5m0 6V5h6m2 8 8-8m-6 0h6v6',
   model: 'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
@@ -71,129 +74,6 @@ let state,
   page = 0,
   model = false,
   generation = 0
-const slots = {}
-const nestedSlots = ['document', 'chunk', 'score']
-const multipleSlots = ['docs', 'scores', 'grades', 'binary', 'labels']
-const entityFields = {
-  queryFields: { query: '问题 ID', text: '问题文本' },
-  resultFields: {
-    docs: '文档 ID 列表',
-    document: '项内文档 ID',
-    chunk: '项内片段 ID',
-    score: '项内分数',
-    scores: '检索分数列表',
-  },
-  judgmentFields: {
-    annotationId: '标注问题 ID',
-    grades: '文档等级映射',
-    binary: '相关文档 ID',
-    labels: '位置等级',
-  },
-}
-for (const [entity, fields] of Object.entries(entityFields)) {
-  for (const [key, title] of Object.entries(fields)) {
-    const group = add($(entity), 'div', '', 'mappingField')
-    group.dataset.key = key
-    add(group, 'label', title).htmlFor = 'field-' + key
-    slots[key] = group
-  }
-}
-function mappingValue(key) {
-  return Array.from(slots[key].querySelectorAll('select'), (node) => node.value)
-    .filter(Boolean)
-    .join(',')
-}
-function setChoices(key, fields, selected) {
-  const group = slots[key]
-  const title = tool.slots[key]
-  group.replaceChildren(group.firstChild)
-  group.hidden = !fields.length && nestedSlots.includes(key)
-  const choices = fields.filter((name) => name && !name.includes(','))
-  function append(value) {
-    const row = add(group, 'div', '', 'mappingChoice')
-    const select = add(row, 'select')
-    const first = !group.querySelector('select[id]')
-    if (first) select.id = 'field-' + key
-    else select.setAttribute('aria-label', title + '追加列')
-    select.add(new Option(first && key === 'query' ? '请选择' : '未选择', ''))
-    for (const name of choices) select.add(new Option(name, name))
-    select.value = choices.includes(value) ? value : ''
-    if (key === 'docs') select.onchange = () => refreshItems()
-    if (key === 'score') select.onchange = updateFormatFields
-    if (multipleSlots.includes(key) && choices.length > 1) {
-      const button = add(row, 'button', first ? '+' : '−', 'quiet')
-      button.title = (first ? '追加列 · ' : '移除列 · ') + title
-      button.setAttribute('aria-label', button.title)
-      button.onclick = () => {
-        if (first) append('').focus()
-        else {
-          row.remove()
-          group.dispatchEvent(new Event('input', { bubbles: true }))
-          if (key === 'docs') refreshItems()
-          notice('')
-        }
-      }
-    }
-    return select
-  }
-  for (const value of (selected || '').split(',')) append(value.trim())
-}
-function updateFormatFields() {
-  const mode = $('resultFormat').value
-  const positions = mode === 'positions'
-  const columns = mode === 'columns'
-  const items = mode === 'items'
-  slots.docs.hidden = positions
-  slots.docs.firstChild.textContent = columns ? '文档列（按排名追加）' : items ? '命中项数组' : '文档 ID 列表'
-  for (const [i, row] of [...slots.docs.querySelectorAll('.mappingChoice')].entries()) {
-    row.hidden = !columns && i > 0
-    const button = row.querySelector('button')
-    if (button) button.hidden = !columns
-  }
-  for (const key of nestedSlots) slots[key].hidden = !items
-  slots.scores.hidden = positions || (items && Boolean(mappingValue('score')))
-  const judgment = $('judgmentFormat')
-  if (positions && !judgment.disabled) {
-    judgment.dataset.previous = judgment.value
-    judgment.value = 'labels'
-  } else if (!positions && judgment.disabled) {
-    judgment.value = judgment.dataset.previous
-  }
-  judgment.disabled = positions
-  for (const key of ['grades', 'binary', 'labels'])
-    slots[key].hidden = judgment.value !== 'mixed' && judgment.value !== key
-}
-function refreshItems(mapping) {
-  const docs = mappingValue('docs')
-  const fields = Retrieval.itemFields(draft.raw, docs.split(',')[0])
-  for (const key of nestedSlots)
-    setChoices(key, fields, mapping ? mapping[key] : Retrieval.match(fields, key))
-  const mode = Retrieval.formats(mapping || { docs }, fields.length > 0)
-  if (mapping) {
-    $('judgmentFormat').disabled = false
-    $('judgmentFormat').value = mode.judgment
-  }
-  if (mapping || $('resultFormat').value !== 'columns') $('resultFormat').value = mode.result
-  updateFormatFields()
-}
-$('resultFormat').onchange = updateFormatFields
-$('judgmentFormat').onchange = updateFormatFields
-function populateChoices(input) {
-  const results = Retrieval.fields(input.raw)
-  const gold = input.gold ? Retrieval.fields(input.gold) : results
-  for (const key of Object.keys(slots)) {
-    if (nestedSlots.includes(key)) continue
-    const fields =
-      key === 'text'
-        ? [...new Set([...results, ...gold])]
-        : ['grades', 'binary', 'labels', 'annotationId'].includes(key)
-          ? gold
-          : results
-    setChoices(key, fields, input.mapping[key])
-  }
-  slots.annotationId.hidden = !input.gold
-  refreshItems(input.mapping)
-}
 for (const [key, label] of Object.entries(tool.filters)) add($('filter'), 'option', label).value = key
 document
   .querySelectorAll('[data-close]')
@@ -283,8 +163,8 @@ function list() {
     const open = state.selected === r.id
     btn.setAttribute('aria-expanded', String(open))
     const title = add(btn, 'span', '', 'question')
-    add(title, 'small', '#' + r.id)
-    add(title, 'span', r.question || '无问题文本')
+    if (r.question && r.question !== r.id) add(title, 'small', '#' + r.id)
+    add(title, 'span', r.question || r.id)
     const hit = add(btn, 'span', '', 'hit')
     hit.title = '按排名从左到右，绿色为命中，灰色为未命中，虚线为未返回'
     if (state.k <= 10) {
@@ -442,218 +322,522 @@ $('export').onclick = () =>
     ),
   )
 
-function notice(msg, error = false) {
-  $('preview').textContent = msg
-  $('preview').className = error ? 'warn' : 'good'
+function editMapping(target, mapping = target.mapping, message = '') {
+  const sources = target.sources || [{ name: target.name, rows: target.raw, workbookId: target.workbookId, mapping }]
+  openMapping(sources, mapping.identity, target.memorySource, message)
 }
-function formMapping() {
-  const values = {
-    ...draft.mapping,
-    ...Object.fromEntries(Object.keys(slots).map((key) => [key, mappingValue(key)])),
-  }
-  const mode = $('resultFormat').value
-  if (mode !== 'columns') values.docs = $('field-docs').value
-  const mapping = Retrieval.activeMapping(values, mode, $('judgmentFormat').value)
-  if (!mapping.query) throw Error('请选择问题 ID')
-  if (mode !== 'positions' && !mapping.docs) throw Error('请选择检索结果字段')
-  if (mode === 'items' && !mapping.document) throw Error('请选择命中项中的文档 ID')
-  if (draft.gold && !mapping.annotationId) throw Error('请选择标注问题 ID')
-  if (!mapping.grades && !mapping.binary && !mapping.labels) throw Error('请选择相关性标注字段')
-  return mapping
-}
-function openDraft(input) {
+$('edit').onclick = () => editMapping(state)
+
+function openMapping(input, identity, memoryName = '', message = '') {
   setPanel(false)
-  $('basic').open = true
-  $('rawPreview').open = false
-  draft = input
-  $('memorySource').value = input.memorySource || ''
-  mappingUI.reset()
+  const sources = input.map((source) => {
+    const mapping = { ...(source.mapping || (input.length === 1 ? Retrieval.suggest(source.rows) : {})) }
+    for (const key of ['docs', 'scores', 'grades', 'binary', 'labels']) {
+      if (typeof mapping[key] === 'string' && mapping[key]) mapping[key] = mapping[key].split(',')
+    }
+    return { ...source, mapping }
+  })
+  draft = { name: sources.map((s) => s.name).join(' + '), importId: crypto.randomUUID() }
   resetFiles()
-  populateChoices(input)
-  $('rawExample').textContent = JSON.stringify(
-    [input.raw[0], ...(input.gold ? [input.gold[0]] : [])],
-    null,
-    2,
-  ).slice(0, 3500)
-  $('draftName').textContent =
-    input.name + (input.gold ? ' + ' + input.goldName : '') + ' · ' + input.raw.length + ' 条结果'
-  notice('')
-  if (!$('mapping').open) $('mapping').showModal()
   $('mapping').scrollTop = 0
+  const root = $('multiMapping')
+  const header = $('mappingTitle').parentElement
+  header.querySelector('.multiActions')?.remove()
+  const actions = add(header, 'div', '', 'multiActions')
+  header.insertBefore(actions, header.querySelector('[data-close]'))
+  const undo = add(actions, 'button', '撤销建议', 'link')
+  undo.disabled = true
+  const recommend = add(actions, 'button', '', 'multiRecommend')
+  icon(add(recommend, 'span'), 'spark')
+  recommend.append('Agent 智能映射')
+  const status = root.querySelector('.multiStatus')
+  status.textContent = message
+  const groups = root.querySelector('.multiLayout')
+  groups.replaceChildren()
+  const panel = add(groups, 'section', '', 'fieldPanel')
+  const heading = add(panel, 'strong')
+  const fieldHelp = add(panel, 'small', '', 'fieldHelp')
+  const filter = add(panel, 'div', '', 'fieldSearch')
+  icon(add(filter, 'span'), 'search')
+  const search = add(filter, 'input')
+  const list = add(panel, 'div', '', 'fieldList')
+  const hitInfo = new Map()
+  const kinds = { binary: '相关文档', grades: '文档等级', labels: '位置等级' }
+  const judgments = Object.keys(kinds)
+  const inferred = new Map(sources.map((source) => [source, new Map()]))
+  const confirmed = new Map(sources.map((source, i) => [source, new Set(
+    input[i].mapping ? judgments.flatMap((key) => valuesFor(source, key)) : [],
+  )]))
+  for (const source of sources) {
+    if (input.length !== 1 || input[0].mapping) continue
+    const initial = judgments.flatMap((key) => valuesFor(source, key).map((path) => [key, path]))
+    for (const [key, path] of initial) {
+      const kind = infer(source, path)
+      if (kind && kind !== key) {
+        source.mapping[key] = valuesFor(source, key).filter((value) => value !== path)
+        source.mapping[kind] = [...valuesFor(source, kind), path]
+      }
+    }
+  }
+  let active = 'docs'
+  const collapsed = new Set()
+
+  search.type = 'search'
+  search.placeholder = '搜索字段或来源'
+  search.setAttribute('aria-label', '搜索字段或来源')
+  const fields = {
+    query: '问题关联键', docs: '检索结果', judgment: '相关性标注',
+  }
+  const nested = { document: '文档 ID', chunk: '片段 ID（可选）', score: '分数（可选）' }
+  let revision = 0
+  let lastSuggestions = []
+  const profiles = new Map()
+  const edits = new Map(sources.map((source) => [source, new Set()]))
+  const manual = new Map(sources.map((source) => [source, new Set()]))
+  function sourceTitle(source) {
+    return source.workbookId ? source.name.replace(/(\.xlsx?) · /i, '$1 / ') : source.name
+  }
+  function valuesFor(source, key) {
+    const value = source.mapping[key] || []
+    return Array.isArray(value) ? value : [value]
+  }
+  function infer(source, path) {
+    const cache = inferred.get(source)
+    if (!cache.has(path)) cache.set(path, Retrieval.inferJudgment(source.rows, path))
+    return cache.get(path)
+  }
+  function selectedKind(source, path) {
+    return judgments.find((key) => valuesFor(source, key).includes(path))
+  }
+  function needsKind(source, path) {
+    return !confirmed.get(source).has(path) && !infer(source, path)
+  }
+  function renderKinds(group, source, path, index) {
+    const current = selectedKind(source, path)
+    const pending = needsKind(source, path)
+    const options = add(group, 'div', '', 'judgmentKinds')
+    options.setAttribute('role', 'radiogroup')
+    options.setAttribute('aria-label', sourceTitle(source) + ' · ' + path + ' 的标注类型')
+    for (const [kind, title] of Object.entries(kinds)) {
+      const option = add(options, 'label')
+      const radio = add(option, 'input')
+      radio.type = 'radio'
+      radio.name = 'kind-' + index
+      radio.value = kind
+      radio.checked = !pending && current === kind
+      add(option, 'span', title)
+      radio.onchange = () => {
+        confirmed.get(source).add(path)
+        if (current !== kind) {
+          source.mapping[current] = valuesFor(source, current).filter((value) => value !== path)
+          source.mapping[kind] = [...valuesFor(source, kind), path]
+          markManual(source, current)
+        }
+        markManual(source, kind)
+        renderFields()
+        list.querySelector('input[name="' + radio.name + '"]:checked')?.focus({ preventScroll: true })
+      }
+    }
+  }
+  function markManual(source, key) {
+    revision++
+    manual.get(source).add(key)
+    if (profiles.get(source)?.suggestions.some((item) => item.key === key)) edits.get(source).add(key)
+  }
+  function syncHits(source) {
+    const paths = valuesFor(source, 'docs')
+    const signature = JSON.stringify(paths)
+    const previous = hitInfo.get(source)
+    if (signature === previous?.signature) return
+    const info = paths.length ? Retrieval.inspectHits(source.rows, paths) : null
+    const editing = !previous && input[sources.indexOf(source)].mapping
+    for (const key of Object.keys(nested)) {
+      const saved = source.mapping[key]
+      source.mapping[key] = editing && (saved === '' || info?.candidates.includes(saved)) ? saved : info?.[key] || ''
+      if (previous) manual.get(source).delete(key)
+    }
+    hitInfo.set(source, { ...info, signature })
+  }
+  function renderHitOptions(parent, source, info) {
+    const box = add(parent, 'fieldset', '', 'hitOptions')
+    add(box, 'legend', '补充命中字段')
+    add(box, 'small', sourceTitle(source) + ' · ' + valuesFor(source, 'docs').join('、'))
+    if (!info.candidates.length) {
+      add(box, 'p', '未找到所有命中项共有的字段，请检查检索结果数据。')
+      return
+    }
+    for (const [key, title] of Object.entries(nested)) {
+      const group = add(box, 'div', '', 'hitOptionGroup')
+      add(group, 'strong', info.repeated && key === 'chunk' ? '片段 ID（同文档多次命中）' : title)
+      for (const path of key === 'document' ? info.candidates : ['', ...info.candidates]) {
+        const label = add(group, 'label')
+        const radio = add(label, 'input')
+        radio.type = 'radio'
+        radio.name = 'hit-' + sources.indexOf(source) + '-' + key
+        radio.checked = source.mapping[key] === path
+        add(label, 'span', path || '不使用')
+        radio.onchange = () => {
+          source.mapping[key] = path
+          markManual(source, key)
+          validateConflict()
+        }
+      }
+    }
+  }
+  function selectPath(source, key, path, checked) {
+    if (key === 'judgment') {
+      key = checked ? infer(source, path) || 'binary' : selectedKind(source, path)
+      confirmed.get(source).delete(path)
+    }
+    markManual(source, key)
+    const current = valuesFor(source, key)
+    source.mapping[key] = key === 'query'
+      ? checked ? path : ''
+      : checked ? [...current, path] : current.filter((value) => value !== path)
+    status.textContent = ''
+    renderFields()
+  }
+  function activate(key, reveal = false) {
+    active = key
+    search.value = ''
+    list.scrollTop = 0
+    renderFields()
+    groups.querySelector('.isActive .fieldTrigger').focus({ preventScroll: true })
+    if (reveal) panel.scrollIntoView({ block: 'nearest' })
+  }
+  function renderFields() {
+    const top = list.scrollTop
+    for (const source of sources) syncHits(source)
+    groups.replaceChildren()
+    heading.textContent = '选择字段：' + fields[active]
+    fieldHelp.textContent = active === 'query' ? '可选 ID 或唯一的问题文本，各来源的值需一致。'
+      : active === 'judgment' ? '勾选字段后，在该字段下方确认标注类型。'
+      : active === 'docs' ? '可按排名顺序勾选多个检索结果字段。' : ''
+    for (const [key, title] of Object.entries(fields)) {
+      const row = add(groups, 'div', '', 'fieldRow' + (key === active ? ' isActive' : ''))
+      const trigger = add(row, 'button', title, 'fieldTrigger')
+      trigger.setAttribute('aria-label', '选择字段：' + title)
+      trigger.setAttribute('aria-pressed', key === active)
+      const control = add(row, 'div', '', 'fieldControl')
+      row.onclick = (event) => {
+        if (!event.target.closest('.fieldChip button')) activate(key)
+      }
+      for (const source of sources) {
+        const paths = key === 'judgment' ? judgments.flatMap((kind) => valuesFor(source, kind)) : valuesFor(source, key)
+        for (const path of paths) {
+          const name = sourceTitle(source) + ' · ' + path
+          const chip = add(control, 'span', '', 'fieldChip')
+          add(chip, 'span', name)
+          if (key === 'judgment') {
+            const pending = needsKind(source, path)
+            add(chip, 'span', pending ? '待确认' : kinds[selectedKind(source, path)], pending ? 'kindBadge pending' : 'kindBadge')
+          }
+          const remove = add(chip, 'button', '×', 'quiet')
+          remove.setAttribute('aria-label', '移除' + title + ' ' + name)
+          remove.onclick = () => selectPath(source, key, path, false)
+        }
+      }
+      if (!control.children.length) add(control, 'span', '未映射', 'muted')
+    }
+    groups.append(panel)
+    renderChoices()
+    list.scrollTop = top
+    validateConflict()
+  }
+  function renderSuggestion(section, source, suggestion, title) {
+    const key = suggestion.key
+    const labels = { difference: '模型与规则分歧', supplement: '模型补充', agreement: '模型与规则一致', rule: '规则匹配', memory: '历史记忆' }
+    const info = add(section, 'p', source.name + ' · ' + (labels[suggestion.origin] || suggestion.source) + ' · ' + (suggestion.path || '留空') + (suggestion.warning ? ' · ' + suggestion.warning : ''), 'pickReason')
+    info.dataset.origin = suggestion.origin
+    if (suggestion.origin === 'difference') add(section, 'p', '规则 · ' + suggestion.rulePath + ' / 模型 · ' + suggestion.modelPath, 'pickReason')
+    if (suggestion.path && sourceValue(source.mapping[key]) !== suggestion.path &&
+        !(judgments.includes(key) && selectedKind(source, suggestion.path))) {
+      const action = add(section, 'button', '应用 ' + source.name + ' 的建议')
+      action.onclick = () => {
+        if (manual.get(source).has(key) && !confirm('覆盖手动选择的「' + title + '」？')) return
+        const docs = source.mapping.docs || []
+        if (suggestion.parent && !(Array.isArray(docs) ? docs : [docs]).includes(suggestion.parent)) {
+          status.textContent = '请先选择命中项所属的检索结果字段。'
+          return
+        }
+        lastSuggestions = [{ source, key, value: suggestion.path, before: source.mapping[key] }]
+        source.mapping[key] = suggestion.path
+        manual.get(source).delete(key)
+        undo.disabled = false
+        revision++
+        renderFields()
+      }
+    }
+  }
+  function renderChoices() {
+    const key = active
+    list.replaceChildren()
+    let index = 0
+    for (const source of sources) {
+      const query = search.value.trim().toLowerCase()
+      const choices = Retrieval.fields(source.rows)
+        .filter((path) => !query || (sourceTitle(source) + ' ' + path).toLowerCase().includes(query))
+      if (!choices.length) continue
+      const group = add(list, 'details')
+      group.open = Boolean(query) || !collapsed.has(source)
+      group.ontoggle = () => {
+        if (!query && group.isConnected) {
+          if (group.open) collapsed.delete(source)
+          else collapsed.add(source)
+        }
+      }
+      const summary = add(group, 'summary')
+      icon(add(summary, 'span'), 'down')
+      summary.append(sourceTitle(source))
+      const info = hitInfo.get(source)
+      if (key === 'docs' && info.ambiguous && choices.some((path) => valuesFor(source, 'docs').includes(path)))
+        renderHitOptions(group, source, info)
+      for (const path of choices) {
+        const label = add(group, 'label', '', 'multiOption')
+        const box = add(label, 'input')
+        box.type = 'checkbox'
+        box.checked = key === 'judgment' ? Boolean(selectedKind(source, path)) : valuesFor(source, key).includes(path)
+        add(label, 'span', path)
+        box.onchange = () => {
+          selectPath(source, key, path, box.checked)
+          const next = [...list.querySelectorAll('input')].find((el) => el.dataset.index === box.dataset.index)
+          next?.focus({ preventScroll: true })
+        }
+        box.dataset.index = source.name + '\n' + path
+        if (key === 'judgment' && box.checked) renderKinds(group, source, path, index++)
+      }
+      for (const suggestion of profiles.get(source)?.suggestions || []) {
+        if (key === 'judgment' ? !judgments.includes(suggestion.key) : suggestion.key !== key) continue
+        if (!query || choices.includes(suggestion.path)) renderSuggestion(group, source, suggestion, fields[key])
+      }
+    }
+    if (!list.children.length) add(list, 'p', '未找到匹配字段')
+  }
+  search.oninput = () => {
+    renderChoices()
+    list.scrollTop = 0
+  }
+  undo.onclick = () => {
+    for (const entry of lastSuggestions) {
+      if (!manual.get(entry.source).has(entry.key) && sourceValue(entry.source.mapping[entry.key]) === entry.value)
+        entry.source.mapping[entry.key] = entry.before
+    }
+    lastSuggestions = []
+    undo.disabled = true
+    revision++
+    renderFields()
+    status.textContent = '已撤销未被手动修改的建议。'
+  }
+  function sourceValue(value) { return Array.isArray(value) ? value.join('\u0000') : value || '' }
+  recommend.onclick = async () => {
+    recommend.disabled = true
+    status.textContent = '正在分析字段结构…'
+    const token = draft
+    const requestedRevision = revision
+    let fallback = false
+    const proposed = []
+    try {
+      for (const source of sources) {
+        const profile = MappingAgent.profile(source.rows)
+        let suggestions = []
+        let memories = []
+        try { memories = MappingMemory.recall(await MappingMemory.transact(), profile, memoryName) } catch { /* Local storage is optional. */ }
+        if (model && profile.fields.length) {
+          try {
+            const response = await fetch('/api/agent', {
+              method: 'POST', headers: modelHeaders(),
+              body: JSON.stringify(MappingAgent.payload(profile, memories)),
+              signal: AbortSignal.timeout(32000),
+            })
+            if (!response.ok) throw Error('模型不可用')
+            const result = await response.json()
+            if (!Array.isArray(result.suggestions)) throw Error('建议无效')
+            suggestions = result.suggestions
+          } catch { fallback = true }
+        }
+        if (draft !== token || !$('mapping').open) return
+        if (revision !== requestedRevision) {
+          status.textContent = '映射已变化，请重新分析。'
+          return
+        }
+        const recommendations = MappingAgent.recommend(profile, suggestions, memories)
+        profiles.set(source, { profile, suggestions: recommendations })
+        for (const suggestion of recommendations) {
+          const docs = source.mapping.docs || proposed.find((entry) => entry.source === source && entry.key === 'docs')?.value
+          const parents = Array.isArray(docs) ? docs : [docs]
+          const isJudgment = judgments.includes(suggestion.key)
+          if (isJudgment && (selectedKind(source, suggestion.path) ||
+              proposed.some((item) => item.source === source && judgments.includes(item.key) && item.value === suggestion.path))) continue
+          if ((fields[suggestion.key] || isJudgment) && suggestion.path && !suggestion.warning && !manual.get(source).has(suggestion.key) && !source.mapping[suggestion.key]?.length && (!suggestion.parent || parents.includes(suggestion.parent)))
+            proposed.push({ source, key: suggestion.key, value: suggestion.path, before: source.mapping[suggestion.key] })
+        }
+      }
+      if (proposed.length) revision++
+      for (const entry of proposed) entry.source.mapping[entry.key] = entry.value
+      lastSuggestions = proposed
+      undo.disabled = !proposed.length
+      renderFields()
+      status.textContent = fallback ? '模型不可用，已使用本地建议，请核对。' : '字段建议已填入，请核对后确认。'
+    } catch (err) {
+      if (draft === token) status.textContent = '分析失败，请手动核对字段。' + err.message
+    } finally { recommend.disabled = false }
+  }
+  let submissionError
+  const error = root.querySelector('.mapError')
+  const back = $('backToFields')
+  const apply = $('apply')
+  apply.onclick = () => {
+    try {
+      if (identity?.documents && !window.confirm('确认使用文档 ID 映射？\n' + JSON.stringify(identity.documents))) return
+      const importId = draft.importId
+      const { data, ...input } = Retrieval.prepareEvaluation(sources, identity, importId)
+      const changes = sources.flatMap((source) => {
+        const item = profiles.get(source)
+        if (!item) return []
+        const values = Object.fromEntries(Object.entries(source.mapping).map(([key, value]) => [key, Array.isArray(value) ? value.length === 1 ? value[0] : undefined : value]))
+        return MappingMemory.corrections(item.profile, item.suggestions, edits.get(source), values, memoryName)
+      })
+      commit({ name: draft.name, ...input, imported: true, memorySource: memoryName }, data)
+      if (changes.length) MappingMemory.transact((state) => MappingMemory.merge(state, changes, importId)).catch(() => {})
+      $('mapping').close()
+    } catch (err) {
+      submissionError = { revision, message: err.message }
+      error.textContent = err.message
+      error.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  function preview(values) {
+    const items = values.flatMap((value) => {
+      if (typeof value === 'string' && value.trim().startsWith('[')) {
+        try { return JSON.parse(value) } catch { /* Plain text */ }
+      }
+      return value
+    })
+    const text = items.slice(0, 8).map((v) => typeof v === 'object' ? JSON.stringify(v) : v).join(', ')
+    return text.slice(0, 180) + (items.length > 8 || text.length > 180 ? '…' : '')
+  }
+  function validateConflict() {
+    error.replaceChildren()
+    apply.disabled = false
+    back.hidden = true
+    const missing = sources.find((source) => {
+      const info = hitInfo.get(source)
+      return info.ambiguous && (!source.mapping.document ||
+        (info.repeated && source.mapping.document === info.document && !source.mapping.chunk))
+    })
+    if (missing) {
+      error.textContent = sourceTitle(missing) + (missing.mapping.document
+        ? ' · 同一问题多次命中相同文档，请补充片段 ID 或检查重复记录。'
+        : ' · 无法确定文档 ID，请在检索结果中补充命中字段。')
+      apply.disabled = true
+      back.hidden = false
+      back.onclick = () => {
+        collapsed.delete(missing)
+        activate('docs', true)
+        list.querySelectorAll('details')[sources.indexOf(missing)]?.querySelector('.hitOptions input')?.focus()
+      }
+      return
+    }
+    if (sources.some((source) => judgments.some((key) => valuesFor(source, key).some((path) => needsKind(source, path))))) {
+      apply.disabled = true
+      error.textContent = '请点击「相关性标注」，在勾选的字段下方确认类型。数字数组可能是文档 ID，也可能是位置等级。'
+      back.hidden = false
+      back.onclick = () => {
+        for (const source of sources) collapsed.delete(source)
+        activate('judgment', true)
+        list.querySelector('.judgmentKinds:not(:has(:checked)) input')?.focus()
+      }
+      return
+    }
+    if (submissionError?.revision === revision) {
+      error.textContent = submissionError.message
+      return
+    }
+    if (sources.length === 1) return
+    try {
+      Retrieval.mergeSources(sources)
+    } catch (err) {
+      if (!err.conflictingResults) return
+      const title = add(error, 'strong')
+      icon(add(title, 'span'), 'warning')
+      title.append('问题 ' + err.question + ' 存在多份检索结果')
+      for (const result of err.conflictingResults) {
+        const row = add(error, 'div')
+        add(row, 'span', result.origin)
+        add(row, 'span', preview(result.values))
+      }
+      back.onclick = () => activate('docs', true)
+      back.hidden = false
+      apply.disabled = true
+    }
+  }
+  renderFields()
+  if (!$('mapping').open) $('mapping').showModal()
 }
-function prepare(input) {
-  openDraft({ ...input, importId: crypto.randomUUID(), mapping: Retrieval.suggest(input.raw, input.gold) })
-}
-$('edit').onclick = () => openDraft({ ...state })
 $('load').onclick = () => {
   setPanel(false)
   draft = null
-  mappingUI.reset()
   resetFiles()
   $('mapping').showModal()
   $('mapping').scrollTop = 0
 }
-function useSource(result, gold, goldOnly) {
-  if (goldOnly) prepare({ ...draft, gold: result.rows, goldName: result.name })
-  else
-    prepare({
-      raw: result.rows,
-      name: result.name,
-      imported: true,
-      workbookId: result.workbookId,
-      gold: gold?.rows,
-      goldName: gold?.name,
-    })
-}
-
-function sameSheet(source, target) {
-  return source?.workbookId && source.workbookId === target.workbookId && source.name === target.name
-}
-
-function chooseSheets(book, filename, goldOnly, target) {
-  const allowSecond = !goldOnly && !pending.goldFile
-  let selection
-  const picker = $('sheetPicker')
-  const main = $('mainSheet')
-  const second = $('secondSheet')
-  $('bookName').textContent = filename + ' · ' + book.sheets.length + ' 张表，仅导入所选工作表'
-  $('sheetRole').textContent = goldOnly ? '标注表' : '检索结果表'
-  $('optionalGold').hidden = !allowSecond
-  main.replaceChildren(new Option('请选择工作表', ''))
-  second.replaceChildren(new Option('使用同行标注或稍后关联文件', ''))
-  for (const sheet of book.sheets) {
-    main.add(new Option(sheet, sheet))
-    if (allowSecond) second.add(new Option(sheet, sheet))
-  }
-  function preview(select, target, hint) {
-    target.className = ''
-    target.textContent = hint
-    if (!select.value) return
-    try {
-      const source = book.select(select.value)
-      const keys = Retrieval.fields(source.rows.slice(0, 30))
-      target.textContent =
-        source.rows.length + ' 条 · ' + keys.slice(0, 6).join('、') + (keys.length > 6 ? '…' : '')
-      return source
-    } catch (err) {
-      target.textContent = err.message
-      target.className = 'warn'
-    }
-  }
-  function refresh() {
-    if (second.value === main.value) second.value = ''
-    for (const option of second.options) option.disabled = Boolean(main.value && option.value === main.value)
-    const result = preview(main, $('sheetPreview'), '选择后可预览列名')
-    if (goldOnly && sameSheet(result, target)) {
-      $('sheetPreview').textContent = '请另选标注表，当前表已用作检索结果'
-      $('sheetPreview').className = 'warn'
-      $('useSheets').disabled = true
-      return
-    }
-    const gold = preview(second, $('goldPreview'), '独立标注按问题 ID 配对，行序可以不同')
-    $('useSheets').disabled = !result || Boolean(second.value && !gold)
-    $('useSheets').onclick = () => {
-      selection = { source: result, gold }
-      picker.close()
-    }
-  }
-  main.onchange = second.onchange = refresh
-  return new Promise((resolve) => {
-    picker.onclose = () => {
-      resolve(selection)
-      main.onchange = second.onchange = $('useSheets').onclick = null
-    }
-    refresh()
-    picker.showModal()
-  })
-}
-
 let importVersion = 0
 let busy = false
-const pending = { file: null, goldFile: null }
-const zones = [
-  ['file', 'pick', 'removeFile'],
-  ['goldFile', 'pickGold', 'removeGoldFile'],
-]
+let pendingFiles = []
 function renderPending(message = '', error = false) {
-  const staged = Boolean(pending.file || pending.goldFile)
-  const needsResult = !draft && !pending.file
-  $('mappingTitle').textContent = !draft || staged ? '导入数据' : '数据与字段映射'
+  $('importReport').replaceChildren()
+  const staged = Boolean(pendingFiles.length)
+  $('mappingTitle').textContent = !draft || staged ? '导入数据' : '字段映射'
   $('mappingBody').hidden = !draft || staged
   document.querySelector('.importArea').hidden = !$('mappingBody').hidden
   $('fileStatus').className = error ? 'warn' : ''
-  $('fileStatus').textContent =
-    message ||
-    (pending.goldFile && !pending.file
-      ? needsResult
-        ? '请同时选择检索结果文件'
-        : '将关联到当前结果 · ' + draft.name
-      : '')
-  for (const [key, button, remove] of zones) {
-    const file = pending[key]
-    const loaded = key === 'file' ? draft?.imported && draft.name : !pending.file && draft?.goldName
-    const name = file?.name || loaded || ''
-    $(button).disabled = busy
-    $(button).classList.toggle('filled', Boolean(name))
-    $(remove).hidden = !file || busy
-    $(key + 'Hint').textContent = name
-    $(key + 'State').textContent = file
-      ? (busy ? '读取中' : '已选择 · 待提交') + ' · ' + Math.max(1, Math.ceil(file.size / 1024)) + ' KB'
-      : loaded
-        ? '已读取 · 点击或拖入替换'
-        : '拖拽到此处或点击选择'
-    $(button).title = name
-  }
-  $('submitFiles').disabled = busy || !staged || needsResult
-  $('smartUpload').disabled = $('submitFiles').disabled || error
+  $('fileStatus').textContent = message
+  $('pick').disabled = busy
+  $('pickPrompt').textContent = '点击或拖拽文件至此' + (staged ? '，可继续添加' : '')
+  $('fileCount').textContent = '已选择 ' + pendingFiles.length + ' 个文件'
+  $('submitFiles').disabled = busy || !staged
   $('submitFiles').textContent = busy ? '读取中…' : '提交文件'
+  const tags = $('pendingFiles')
+  tags.replaceChildren()
+  for (const file of pendingFiles) {
+    const tag = add(tags, 'span', '', 'pendingFile')
+    icon(add(tag, 'span'), /\.xlsx?$/i.test(file.name) ? 'sheet' : 'file')
+    add(tag, 'span', file.name)
+    const remove = add(tag, 'button', '×', 'quiet')
+    remove.setAttribute('aria-label', '移除 ' + file.name)
+    remove.disabled = busy
+    remove.onclick = () => {
+      pendingFiles = pendingFiles.filter((item) => item !== file)
+      renderPending()
+    }
+  }
 }
 function resetFiles() {
   importVersion++
-  pending.file = pending.goldFile = null
+  pendingFiles = []
   busy = false
   renderPending()
 }
 $('mapping').addEventListener('close', () => {
-  if (!$('mapping').open) resetFiles()
+  if (!$('mapping').open) {
+    draft = null
+    resetFiles()
+  }
 })
-function stage(key, files) {
+function stage(files) {
   if (busy || !files.length) return
-  if (files.length !== 1) return renderPending('每个区域只能放一份文件，请分别拖入结果和标注。', true)
-  const file = files[0]
-  if (file.size > 5 * 1024 * 1024) return renderPending('每份文件上限为 5 MiB', true)
-  if (
-    !$(key)
-      .accept.split(',')
-      .some((ext) => file.name.toLowerCase().endsWith(ext))
-  )
-    return renderPending('暂不支持该文件格式，请重新选择。', true)
-  pending[key] = file
+  for (const file of files) {
+    if (!pendingFiles.some((item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified))
+      pendingFiles.push(file)
+  }
   renderPending()
 }
-for (const [key, button, remove] of zones) {
-  const zone = $(button)
-  zone.onclick = () => $(key).click()
-  $(key).onchange = (e) => {
-    stage(key, e.target.files)
-    e.target.value = ''
-  }
-  $(remove).onclick = () => {
-    pending[key] = null
-    renderPending()
-  }
-  const area = zone.parentElement
-  area.ondragover = (e) => {
-    if (!busy && e.dataTransfer.types.includes('Files')) zone.classList.add('dragging')
-  }
-  area.ondragleave = () => zone.classList.remove('dragging')
-  area.ondrop = (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    zone.classList.remove('dragging')
-    stage(key, e.dataTransfer.files)
-  }
+$('pick').onclick = () => $('file').click()
+$('file').onchange = (e) => {
+  stage(e.target.files)
+  e.target.value = ''
 }
+RetrievalFiles.bindDrop($('pick').parentElement, $('pick'), stage, () => busy)
 // Outside the dialog a dropped file starts a new result import.
 document.addEventListener('dragover', (e) => {
   if (e.dataTransfer.types.includes('Files')) e.preventDefault()
@@ -661,80 +845,47 @@ document.addEventListener('dragover', (e) => {
 document.addEventListener('drop', (e) => {
   if (!e.dataTransfer.types.includes('Files')) return
   e.preventDefault()
-  if ($('mapping').open && !$('sheetPicker').open) {
-    if (!pending.file && !pending.goldFile && e.target.closest('.importArea'))
-      stage('file', e.dataTransfer.files)
-    else if (!busy) renderPending('请将文件拖到「选择检索结果」或「关联标注文件」区域。', true)
+  if ($('mapping').open) {
+    if (e.target.closest('.importArea'))
+      stage(e.dataTransfer.files)
+    else if (!busy) renderPending('请将文件拖到导入区域。', true)
     return
   }
   if (document.querySelector('dialog[open]')) return
   $('load').click()
-  stage('file', e.dataTransfer.files)
+  stage(e.dataTransfer.files)
 })
 
-$('submitFiles').onclick = () => submitFiles(false)
-$('smartUpload').onclick = () => submitFiles(true)
-async function submitFiles(smart) {
+function showImportReport(count, skipped) {
+  if (!skipped.length) return
+  const report = $('importReport')
+  const summary = count ? '已读取 ' + count + ' 个数据来源' : '没有可用数据，请修改文件后重新提交'
+  add(report, 'strong', summary + '，已跳过 ' + skipped.length + ' 项')
+  const list = add(report, 'ul')
+  for (const message of skipped) add(list, 'li', message)
+}
+$('submitFiles').onclick = submitFiles
+async function submitFiles() {
   if (busy || $('submitFiles').disabled) return
   const version = ++importVersion
   const current = () => version === importVersion && $('mapping').open
   busy = true
-  let result = draft
-  let gold
-  let filename
+  renderPending('正在本地读取文件')
   try {
-    for (const [key] of zones) {
-      const file = pending[key]
-      if (!file) continue
-      filename = file.name
-      renderPending('正在本地读取 ' + filename)
-      const source = await RetrievalFiles.open(file)
-      if (!current()) return
-      const goldOnly = key === 'goldFile'
-      const selected = source.sheets ? await chooseSheets(source, filename, goldOnly, result) : { source }
-      if (!current()) return
-      if (!selected) {
-        busy = false
-        return renderPending()
-      }
-      if (goldOnly) {
-        if (sameSheet(selected.source, result)) throw Error('当前工作表已用作检索结果，请另选标注表')
-        gold = selected.source
-      } else {
-        result = selected.source
-        gold = selected.gold
-      }
-    }
-    useSource(pending.file ? result : gold, gold, !pending.file)
-    if (smart) mappingUI.analyze()
+    const { sources, skipped } = await RetrievalFiles.openAll(pendingFiles, $('file').accept.split(','))
+    if (!current()) return
+    if (!sources.length) {
+      busy = false
+      renderPending()
+    } else openMapping(sources)
+    showImportReport(sources.length, skipped)
+    if (!sources.length) $('importReport').scrollIntoView({ block: 'nearest' })
   } catch (err) {
     if (!current()) return
     busy = false
-    renderPending(filename + ' 读取失败，保留原数据。' + err.message, true)
+    renderPending(err.message + '；保留原数据。', true)
   }
 }
-$('mapping').oninput = () => notice('')
-$('apply').onclick = () => {
-  try {
-    const mapping = formMapping()
-    if (
-      mapping.identity?.documents &&
-      !window.confirm('确认使用文档 ID 映射？\n' + JSON.stringify(mapping.identity.documents))
-    )
-      return
-    mapping.scope = mapping.grades || mapping.binary ? 'complete' : 'unknown'
-    const data = Retrieval.adapt(draft.raw, mapping, draft.gold, crypto.randomUUID())
-    const { name, raw, imported, workbookId, gold, goldName, importId } = draft
-    const memorySource = $('memorySource').value.trim()
-    commit({ name, raw, imported, workbookId, gold, goldName, mapping, importId, memorySource }, data)
-    mappingUI.remember(mapping, importId)
-    $('mapping').close()
-  } catch (e) {
-    $('basic').open = true
-    notice(e.message, true)
-  }
-}
-
 async function ask(text) {
   if (!text || $('send').disabled) return
   const version = generation
@@ -765,9 +916,9 @@ async function ask(text) {
       throw Error('当前数据或映射已变化，请重试。')
     }
     if (args.action === 'map') {
+      if (target.sources && args.mapping) throw Error('多来源字段请在字段映射中按来源选择。')
       const result = tool.run(args, target)
-      openDraft({ ...target, mapping: result.draft })
-      notice('助手已填写映射草案，请核对字段、文档身份和标注范围。确认前原评估保持不变。')
+      editMapping(target, result.draft, '助手已填写映射草案，请核对字段、文档身份和标注范围。确认前原评估保持不变。')
       return
     }
     execute(args)

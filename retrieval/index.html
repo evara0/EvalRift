@@ -130,122 +130,32 @@
       </div>
       <div class="importArea">
         <div class="fileSlots">
-          <div>
-            <button id="pick" class="dropSlot">
-              <span data-icon="upload"></span>选择检索结果<strong id="fileHint" aria-live="polite"></strong
-              ><small id="fileState"></small>
-            </button>
-            <button class="quiet" id="removeFile" aria-label="移除待提交的检索结果" hidden>
-              <span data-icon="close"></span>
-            </button>
-          </div>
-          <div>
-            <button id="pickGold" class="dropSlot">
-              <span data-icon="upload"></span>关联标注文件（可选）<strong
-                id="goldFileHint"
-                aria-live="polite"
-              ></strong
-              ><small id="goldFileState"></small>
-            </button>
-            <button class="quiet" id="removeGoldFile" aria-label="移除待提交的标注" hidden>
-              <span data-icon="close"></span>
-            </button>
-          </div>
+          <button id="pick" class="dropSlot">
+            <span data-icon="upload"></span><span id="pickPrompt">点击或拖拽文件至此</span>
+          </button>
+          <div id="pendingFiles"></div>
+          <p>XLSX、CSV、JSONL、JSON、Parquet</p>
         </div>
-        <p>XLSX、CSV、JSONL、JSON、Parquet</p>
         <div class="line">
+          <span id="fileCount" aria-live="polite"></span>
           <button class="link" id="template">下载模板</button>
-          <button class="push" id="smartUpload" disabled><span data-icon="spark"></span>Agent 智能映射</button>
-          <button class="primary" id="submitFiles" disabled>提交文件</button>
+          <button class="primary push" id="submitFiles" disabled>提交文件</button>
         </div>
         <small id="uploadPrivacy" hidden>智能映射会向模型发送字段结构与相关纠正摘要。原始行留在本机。</small>
         <div id="fileStatus" role="status"></div>
       </div>
-      <input hidden id="file" type="file" accept=".xlsx,.xls,.parquet,.jsonl,.json,.ndjson,.csv,.txt" />
-      <input hidden id="goldFile" type="file" accept=".xlsx,.xls,.parquet,.jsonl,.json,.ndjson,.csv,.txt" />
+      <input hidden id="file" type="file" multiple accept=".xlsx,.xls,.parquet,.jsonl,.json,.ndjson,.csv,.txt" />
+      <div id="importReport" role="status"></div>
       <div id="mappingBody" hidden>
-        <section class="mappingAssist" aria-label="智能映射">
-          <div class="line">
-            <button id="recommend" disabled><span data-icon="spark"></span>Agent 智能映射</button>
-            <span id="mapMode">本地规则</span>
-            <button class="link push" id="manageMemory">映射记忆</button>
-          </div>
-          <small id="mapPrivacy">在浏览器内分析字段，仅更新草案。</small>
-          <label class="mappingSource">来源系统<input id="memorySource" maxlength="80" placeholder="可选，用于区分不同来源的记忆" /></label>
-          <small id="memoryHint">成功评估后在本机记住手动纠正</small>
-          <div id="recommendStatus" role="status"></div>
-          <div class="line" id="pickActions" hidden>
-            <button id="undoPick">撤销应用</button>
-            <button id="acceptPicks" class="primary push">一键应用可靠建议</button>
-          </div>
-          <div id="picks"></div>
-          <small id="unmatched" hidden></small>
+        <section id="multiMapping">
+          <p class="multiStatus" role="status"></p>
+          <div class="multiLayout"></div>
+          <div class="mapError" role="status"></div>
+          <footer>
+            <button id="backToFields">返回修改</button>
+            <button id="apply" class="primary">确认映射并评估</button>
+          </footer>
         </section>
-        <details id="rawPreview">
-          <summary>原始字段<span id="draftName"></span></summary>
-          <pre id="rawExample"></pre>
-        </details>
-        <details id="basic" open>
-          <summary>字段映射</summary>
-          <fieldset class="entity">
-            <legend>问题</legend>
-            <div class="grid" id="queryFields"></div>
-          </fieldset>
-          <fieldset class="entity">
-            <legend>检索结果</legend>
-            <div class="grid" id="resultFields">
-              <label
-                >结果格式
-                <select id="resultFormat">
-                  <option value="list">文档 ID 列表</option>
-                  <option value="columns">按排名分列</option>
-                  <option value="items">命中项对象数组</option>
-                  <option value="positions">仅位置，无文档 ID</option>
-                </select>
-              </label>
-            </div>
-          </fieldset>
-          <fieldset class="entity">
-            <legend>相关性标注</legend>
-            <div class="grid" id="judgmentFields">
-              <label
-                >标注格式
-                <select id="judgmentFormat">
-                  <option value="grades">文档 ID → 相关性等级</option>
-                  <option value="binary">相关文档 ID 列表</option>
-                  <option value="labels">按排名标注等级</option>
-                  <option value="mixed">逐题混合标注</option>
-                </select>
-              </label>
-            </div>
-          </fieldset>
-        </details>
-        <footer>
-          <div id="preview" role="status"></div>
-          <div class="line"><button class="push primary" id="apply">确认映射并评估</button></div>
-        </footer>
-      </div>
-    </dialog>
-    <dialog id="sheetPicker" aria-labelledby="sheetTitle">
-      <div class="line">
-        <h2 id="sheetTitle">选择工作表</h2>
-        <button class="quiet push" data-close aria-label="关闭"><span data-icon="close"></span></button>
-      </div>
-      <p id="bookName"></p>
-      <div class="sheetRole">
-        <label
-          ><span id="sheetRole"></span
-          ><select id="mainSheet" aria-describedby="sheetPreview"></select
-        ></label>
-        <p id="sheetPreview" role="status"></p>
-      </div>
-      <div class="sheetRole" id="optionalGold">
-        <label>标注表（可选）<select id="secondSheet" aria-describedby="goldPreview"></select></label>
-        <p id="goldPreview" role="status"></p>
-      </div>
-      <div class="line">
-        <button class="push" data-close>取消</button>
-        <button class="primary" id="useSheets" disabled>继续映射</button>
       </div>
     </dialog>
     <dialog id="modelDialog" aria-labelledby="modelTitle">

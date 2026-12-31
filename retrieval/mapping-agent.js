@@ -121,6 +121,14 @@ const MappingAgent = (() => {
       if (candidates.length > 1 && !['document', 'query', 'annotationId'].includes(key)) ambiguous.add(key)
       if (candidates.filter((i) => fields[i].path !== 'id').length > 1) ambiguous.add(key)
     }
+    if (rules.query === undefined && rules.text !== undefined && !ambiguous.has('text')) {
+      const text = fields[rules.text]
+      if (text.role === 'result' && text.complete && text.unique && text.kind === 'string' &&
+          values[rules.text].every(identifier)) {
+        rules.query = rules.text
+        delete rules.text
+      }
+    }
     const shape = fields.map((f) => [f.role, fields[f.parent]?.path || '', f.path, f.kind])
     const signature = JSON.stringify([1, Boolean(gold), shape.sort()])
     if (rules.document !== undefined && rules.chunk === undefined && fields[rules.document].path !== 'id') {

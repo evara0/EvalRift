@@ -34,7 +34,7 @@ const RetrievalFiles = (() => {
       lines.get(r).set(c, padded ? cell.w : cell.v)
     }
     const [header, ...indices] = [...lines.keys()].sort((a, b) => a - b)
-    if (!indices.length) throw Error('请提供表头和至少一条数据')
+    if (!indices.length) throw Error('缺少表头或数据行')
     const fields = [...lines.get(header)].sort(([a], [b]) => a - b).map(([c, v]) => [c, String(v).trim()])
     const columns = new Map(fields)
     const names = new Set(fields.map(([, v]) => v))
@@ -72,6 +72,11 @@ const RetrievalFiles = (() => {
     }
     return {
       sheets: book.SheetNames,
+      isEmpty(sheet) {
+        return !Object.entries(book.Sheets[sheet] || {}).some(
+          ([key, cell]) => !key.startsWith('!') && cell.v != null && cell.v !== '',
+        )
+      },
       select(sheet) {
         if (!book.SheetNames.includes(sheet)) throw Error('请选择工作表')
         try {
@@ -81,7 +86,7 @@ const RetrievalFiles = (() => {
             rows: sheetRows(book.Sheets[sheet], utils),
           }
         } catch (e) {
-          throw Error('工作表「' + sheet + '」' + e.message)
+          throw Error('工作表「' + sheet + '」 · ' + e.message)
         }
       },
     }
@@ -127,18 +132,59 @@ const RetrievalFiles = (() => {
     return rows.map(normalize)
   }
 
-  async function open(file) {
+  async function open(file, { keepWorkbook = false } = {}) {
     if (file.size > 5 * 1024 * 1024) throw Error('每份文件上限为 5 MiB')
     const buffer = await file.arrayBuffer()
     if (/\.xlsx?$/i.test(file.name)) {
       const book = await workbook(file, buffer, /\.xls$/i.test(file.name))
-      return book.sheets.length === 1 ? book.select(book.sheets[0]) : book
+      return !keepWorkbook && book.sheets.length === 1 ? book.select(book.sheets[0]) : book
     }
     const rows = /\.parquet$/i.test(file.name)
       ? await parquet(buffer)
       : adapter.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer), file.name)
     return { name: file.name, rows }
   }
-  return { open }
+  async function openAll(files, acceptedExtensions) {
+    const sources = []
+    const skipped = []
+    for (const file of files) {
+      try {
+        if (acceptedExtensions && !acceptedExtensions.some((ext) => file.name.toLowerCase().endsWith(ext)))
+          throw Error('不支持此文件格式')
+        const source = await open(file, { keepWorkbook: true })
+        if (!source.sheets) {
+          sources.push(source)
+          continue
+        }
+        for (const sheet of source.sheets) {
+          try {
+            if (source.isEmpty(sheet)) throw Error('工作表「' + sheet + '」为空')
+            sources.push(source.select(sheet))
+          } catch (error) {
+            skipped.push(file.name + ' · ' + error.message)
+          }
+        }
+      } catch (error) {
+        skipped.push(file.name + ' · ' + error.message)
+      }
+    }
+    return { sources, skipped }
+  }
+  function bindDrop(area, zone, onFiles, isBusy = () => false) {
+    area.ondragover = (event) => {
+      if (!isBusy() && event.dataTransfer.types.includes('Files')) {
+        event.preventDefault()
+        zone.classList.add('dragging')
+      }
+    }
+    area.ondragleave = () => zone.classList.remove('dragging')
+    area.ondrop = (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      zone.classList.remove('dragging')
+      if (!isBusy()) onFiles(event.dataTransfer.files)
+    }
+  }
+  return { open, openAll, bindDrop }
 })()
 if (typeof module !== 'undefined') module.exports = RetrievalFiles

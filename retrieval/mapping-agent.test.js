@@ -49,6 +49,15 @@ test('origin compares field IDs with rules and attributes overrides to memory', 
   }
   assert.ok(agent.recommend(p).every((s) => s.origin === 'rule'))
 })
+test('unique question text is a fallback key when no ID is available', () => {
+  const picks = (rows) => agent.recommend(agent.profile(rows))
+  const result = picks([{ question: '问题甲' }, { question: '问题乙' }])
+  assert.equal(result.find((s) => s.key === 'query').path, 'question')
+  assert.ok(!result.some((s) => s.key === 'text'))
+  assert.ok(!picks([{ question: '重复' }, { question: '重复' }]).some((s) => s.key === 'query'))
+  assert.equal(picks([{ id: '01', question: '问题甲' }]).find((s) => s.key === 'query').path, 'id')
+})
+
 test('question text containing a JSON array stays private', () => {
   const p = agent.profile([{ id: 'q1', question: '[{"private-chunk":"private-data"}]' }])
   assert.doesNotMatch(JSON.stringify(agent.payload(p)), /private-/)
